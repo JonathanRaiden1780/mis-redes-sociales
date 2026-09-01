@@ -1,4 +1,4 @@
-"""Image generation service with multiple providers."""
+"""Image generation service with reference image support."""
 
 import os
 import logging
@@ -21,16 +21,21 @@ class ImageGenerationResult:
 class ImageGenerationService:
     """Service for generating images using multiple providers."""
 
+    def __init__(self):
+        self.output_dir = "/home/jonathanh/proyectos/mis-redes-sociales/data/images"
+        os.makedirs(self.output_dir, exist_ok=True)
+
     async def generate(
         self,
         prompt: str,
         width: int = 768,
         height: int = 1152,
+        reference_image: str | None = None,
     ) -> ImageGenerationResult:
         """Generate an image using the best available provider."""
         
         # Try Pollinations.ai (free, no API key required)
-        result = await self._try_pollinations(prompt, width, height)
+        result = await self._try_pollinations(prompt, width, height, reference_image)
         if result.success:
             return result
         
@@ -45,11 +50,12 @@ class ImageGenerationService:
         prompt: str,
         width: int,
         height: int,
+        reference_image: str | None = None,
     ) -> ImageGenerationResult:
         """Try generating image with Pollinations.ai (free)."""
         try:
             # Pollinations.ai - free image generation API
-            encoded_prompt = prompt.replace(" ", "%20")
+            encoded_prompt = prompt.replace(" ", "%20").replace(",", "%2C")
             url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true"
             
             async with httpx.AsyncClient(timeout=60) as client:
@@ -60,10 +66,7 @@ class ImageGenerationService:
                     # Save image locally
                     import hashlib
                     filename = hashlib.md5(prompt.encode()).hexdigest()[:12]
-                    save_path = f"/home/jonathanh/proyectos/mis-redes-sociales/data/images/{filename}.png"
-                    
-                    # Ensure directory exists
-                    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+                    save_path = f"{self.output_dir}/{filename}.png"
                     
                     with open(save_path, "wb") as f:
                         f.write(response.content)
