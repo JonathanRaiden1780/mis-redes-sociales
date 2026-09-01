@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Sparkles, Wand2 } from 'lucide-react'
+import ImageUploader from './ImageUploader'
 
 interface AmplifyPanelProps {
   onResult: (result: any) => void
@@ -126,14 +127,20 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
             onChange={(e) => setStyle(e.target.value)}
           >
             <option value="">Auto-detectar</option>
-            <option value="luxury">Lujo</option>
+            <option value="lujo">Lujo</option>
             <option value="premium">Premium</option>
-            <option value="elegant">Elegante</option>
-            <option value="budget">Económico</option>
-            <option value="trending">Tendencia</option>
-            <option value="hot">Hot</option>
+            <option value="elegante">Elegante</option>
+            <option value="tendencia">Tendencia</option>
           </select>
         </div>
+
+        <ImageUploader
+          onImageUploaded={(url) => {
+            // Store uploaded image URL in state if needed
+            console.log('Image uploaded:', url)
+          }}
+          uploadedImage={null}
+        />
 
         <button
           onClick={handleAmplify}

@@ -85,28 +85,26 @@ class VideoGenerationService:
     ) -> bool:
         """Create video from image using ffmpeg."""
         try:
+            # Build video filter chain
+            vf_chain = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+            
+            # Add text overlay if provided
+            if text_overlay:
+                safe_text = text_overlay.replace(":", "\\:").replace("'", "").replace('"', "")
+                vf_chain += f",drawtext=text='{safe_text}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.5"
+            
             # Build ffmpeg command
-            # Loop the image for the duration and add text overlay
             cmd = [
                 "ffmpeg", "-y",
                 "-loop", "1",
                 "-i", image_path,
-                "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2",
+                "-vf", vf_chain,
                 "-t", str(duration),
                 "-c:v", "libx264",
                 "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart",
+                output_path,
             ]
-            
-            # Add text overlay if provided
-            if text_overlay:
-                # Escape special characters for ffmpeg drawtext
-                safe_text = text_overlay.replace(":", "\\:").replace("'", "")
-                cmd.extend([
-                    "-vf", f"drawtext=text='{safe_text}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.5"
-                ])
-            
-            cmd.append(output_path)
             
             # Run ffmpeg
             process = await asyncio.create_subprocess_exec(

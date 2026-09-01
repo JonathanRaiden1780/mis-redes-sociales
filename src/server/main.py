@@ -13,6 +13,7 @@ from src.server.api.generate import router as generate_router
 from src.server.api.diffuse import router as diffuse_router
 from src.server.api.whatsapp import router as whatsapp_router
 from src.server.api.publish import router as publish_router
+from src.server.api.upload import router as upload_router
 
 # Initialize database
 init_db()
@@ -34,6 +35,8 @@ app.add_middleware(
 # Static files for generated images
 app.mount("/images", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/images"), name="images")
 app.mount("/videos", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/videos"), name="videos")
+app.mount("/uploads", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/uploads"), name="uploads")
+app.mount("/enhanced", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/enhanced"), name="enhanced")
 
 # Routers
 app.include_router(campaigns_router)
@@ -41,6 +44,7 @@ app.include_router(generate_router)
 app.include_router(diffuse_router)
 app.include_router(whatsapp_router)
 app.include_router(publish_router)
+app.include_router(upload_router)
 
 
 class AmplifyRequest(BaseModel):
