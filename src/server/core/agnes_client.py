@@ -88,12 +88,15 @@ class AgnesClient:
             TaskResult with the task ID for polling.
         """
         client = await self._get_client()
-        payload: dict[str, Any] = {"prompt": prompt}
+        payload = {"prompt": prompt}
         if reference_image:
             payload["reference_image"] = reference_image
 
         logger.info("Generating image with prompt: %s", prompt[:50])
-        response = await client.post("/api/image/generate", json=payload)
+        response = await client.post(
+            "/api/image/generate",
+            data=payload,
+        )
         response.raise_for_status()
         data = response.json()
         return TaskResult(
@@ -118,7 +121,7 @@ class AgnesClient:
             TaskResult with the task ID for polling.
         """
         client = await self._get_client()
-        payload: dict[str, Any] = {
+        payload = {
             "prompt": prompt,
             "mode": mode,
         }
@@ -126,7 +129,10 @@ class AgnesClient:
             payload["reference_image"] = reference_image
 
         logger.info("Generating video (mode=%s) with prompt: %s", mode, prompt[:50])
-        response = await client.post("/api/tasks/simple", json=payload)
+        response = await client.post(
+            "/api/tasks/simple",
+            data=payload,
+        )
         response.raise_for_status()
         data = response.json()
         return TaskResult(

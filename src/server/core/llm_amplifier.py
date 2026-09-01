@@ -16,9 +16,9 @@ class LLMConfig:
     """Configuration for LLM amplification."""
     base_url: str = "http://localhost:11537/v1"
     model: str = "qwen2.5-coder:1.5b"
-    max_tokens: int = 1024
-    temperature: float = 0.7
-    timeout: int = 30
+    max_tokens: int = 2048
+    temperature: float = 0.8
+    timeout: int = 60
 
 
 @dataclass
@@ -42,42 +42,55 @@ class AmplifiedResult:
 
 
 # System prompt for the amplification task - very explicit about format
-AMPLIFICATION_SYSTEM_PROMPT = """You are a social media marketing expert. Generate a JSON object for social media content creation.
+AMPLIFICATION_SYSTEM_PROMPT = """You are a professional social media marketing expert specializing in creating viral promotional content for Instagram, TikTok, and Facebook.
 
-CRITICAL: Respond ONLY with a valid JSON object. No markdown, no code blocks, no explanations.
+Your task is to transform a simple sales idea into a comprehensive, professional content creation brief.
 
-The JSON MUST have these exact keys with these types:
-- "prompt": string (detailed image generation prompt in English)
-- "image_prompt": string (specific image prompt with style, lighting, composition)
-- "video_script": array of 3 objects with "time", "scene", "description"
-- "hashtags": array of strings
-- "cta": string (short call to action)
-- "color_palette": array of 5 hex color strings like "#FF5733"
-- "style": string (one of: luxury, premium, elegant, budget, trending, hot)
-- "text_overlay": string (short text in CAPS)
-- "sale_type": string (one of: bundle_deal, percentage_discount, flash_promo, two_for_one, free_offer, limited_edition, promotion)
-- "emotion": string (one of: exciting, exclusive, sophisticated, enthusiastic, urgent)
-- "tone": string (one of: urgent, premium, professional, enthusiastic, value)
-- "psychological_triggers": array of strings (from: scarcity, social_proof, urgency, value, exclusivity)
+CRITICAL INSTRUCTIONS:
+1. Respond ONLY with a valid JSON object - no markdown, no code blocks, no explanations
+2. The JSON MUST have the exact structure shown below
+3. All text MUST be in English (except hashtags which can include Spanish)
+4. Image prompts must be highly detailed and specific for AI image generation
+5. Video scripts must have clear visual descriptions for each scene
 
-Example response:
+REQUIRED JSON STRUCTURE:
 {
-  "prompt": "A luxury perfume bottle with golden accents...",
-  "image_prompt": "Professional product photography, luxury perfume bottle...",
+  "prompt": "Detailed overall content concept (50-100 words)",
+  "image_prompt": "Highly detailed image generation prompt with style, lighting, composition, colors, mood, and specific visual elements (100-200 words)",
   "video_script": [
-    {"time": "0-2s", "scene": "Hook", "description": "..."},
-    {"time": "2-5s", "scene": "Offer", "description": "..."},
-    {"time": "5-8s", "scene": "CTA", "description": "..."}
+    {"time": "0-2s", "scene": "Hook", "description": "Specific visual description"},
+    {"time": "2-5s", "scene": "Offer", "description": "Specific visual description"},
+    {"time": "5-8s", "scene": "CTA", "description": "Specific visual description"}
   ],
-  "hashtags": ["perfume", "luxury", "oferta"],
-  "cta": "Buy now!",
-  "color_palette": ["#1a1a2e", "#e2b714", "#f5e6ca", "#16213e", "#c9a227"],
+  "hashtags": ["tag1", "tag2", "tag3", "tag4", "tag5"],
+  "cta": "Short, compelling call to action",
+  "color_palette": ["#hex1", "#hex2", "#hex3", "#hex4", "#hex5"],
+  "style": "luxury|premium|elegant|budget|trending|hot",
+  "text_overlay": "SHORT TEXT IN CAPS",
+  "sale_type": "bundle_deal|percentage_discount|flash_promo|two_for_one|free_offer|limited_edition|promotion",
+  "emotion": "exciting|exclusive|sophisticated|enthusiastic|urgent",
+  "tone": "urgent|premium|professional|enthusiastic|value",
+  "psychological_triggers": ["scarcity", "social_proof", "urgency", "value", "exclusivity"]
+}
+
+EXAMPLE RESPONSE:
+{
+  "prompt": "A premium perfume promotion featuring an elegant bottle with golden accents on a dark marble background. The image conveys luxury, exclusivity, and irresistible value. Perfect for Instagram Stories and Facebook Ads targeting women aged 25-45.",
+  "image_prompt": "Professional luxury product photography, single premium perfume bottle with gold cap and crystal facets, floating on dark marble surface with golden particles and soft bokeh, dramatic side lighting creating golden highlights, deep shadows, warm amber and gold color palette, shallow depth of field, 85mm lens, commercial advertising style, high-end fashion magazine aesthetic, vertical 9:16 format for social media",
+  "video_script": [
+    {"time": "0-2s", "scene": "Hook", "description": "Close-up of perfume bottle cap slowly opening with golden light spill, particles floating in air, dramatic reveal"},
+    {"time": "2-5s", "scene": "Offer", "description": "Full bottle rotates on dark marble surface, price tag '2X800 PESOS' animates in with golden sparkle effect"},
+    {"time": "5-8s", "scene": "CTA", "description": "Bottle center frame with 'COMPRA AHORA' text overlay, golden particles burst, logo reveal"}
+  ],
+  "hashtags": ["perfume", "luxury", "oferta", "promo", "exclusive"],
+  "cta": "¡Compra ahora y ahorra!",
+  "color_palette": ["#1a1a2e", "#d4af37", "#f5e6ca", "#16213e", "#c9a227"],
   "style": "luxury",
   "text_overlay": "2X800 PESOS",
   "sale_type": "bundle_deal",
-  "emotion": "exciting",
-  "tone": "urgent",
-  "psychological_triggers": ["urgency", "value"]
+  "emotion": "exclusive",
+  "tone": "premium",
+  "psychological_triggers": ["exclusivity", "value", "urgency"]
 }"""
 
 
@@ -118,7 +131,7 @@ class LLMPromptAmplifier:
         """Call the LLM API."""
         messages = [
             {"role": "system", "content": AMPLIFICATION_SYSTEM_PROMPT},
-            {"role": "user", "content": f"Idea: {raw_idea}\nStyle: {style_override or 'auto-detect'}"},
+            {"role": "user", "content": f"Sales idea: {raw_idea}\nPreferred style: {style_override or 'auto-detect based on product type'}"},
         ]
         
         payload = {
@@ -158,7 +171,7 @@ class LLMPromptAmplifier:
             logger.error(f"Failed to parse LLM response: {e}")
             return AmplifiedResult(success=False, error=f"Invalid JSON: {e}", raw_response=response)
         
-        # Extract values with flexible handling for nested objects
+        # Extract values with flexible handling
         def extract_str(val) -> str:
             if isinstance(val, str):
                 return val
@@ -179,33 +192,43 @@ class LLMPromptAmplifier:
         for i, scene in enumerate(video_script[:3]):  # Max 3 scenes
             if isinstance(scene, dict):
                 formatted_script.append({
-                    "time": str(scene.get("time", f"{i*2}-{i*2+2}s")),
-                    "scene": str(scene.get("scene", f"Scene {i+1}")),
-                    "description": str(scene.get("description", "")),
+                    "time": extract_str(scene.get("time", f"{i*2}-{(i+1)*2}s")),
+                    "scene": extract_str(scene.get("scene", "Hook" if i == 0 else "Offer" if i == 1 else "CTA")),
+                    "description": extract_str(scene.get("description", scene.get("visual", ""))),
+                })
+            elif isinstance(scene, str):
+                formatted_script.append({
+                    "time": f"{i*2}-{(i+1)*2}s",
+                    "scene": "Hook" if i == 0 else "Offer" if i == 1 else "CTA",
+                    "description": scene,
                 })
         
-        # Ensure we have exactly 3 scenes
+        # Ensure at least 3 scenes
         while len(formatted_script) < 3:
+            i = len(formatted_script)
             formatted_script.append({
-                "time": f"{len(formatted_script)*2}-{len(formatted_script)*2+2}s",
-                "scene": ["Hook", "Offer", "CTA"][len(formatted_script)],
-                "description": "",
+                "time": f"{i*2}-{(i+1)*2}s",
+                "scene": "Hook" if i == 0 else "Offer" if i == 1 else "CTA",
+                "description": f"Scene {i+1} visual content",
             })
         
-        # Handle color_palette - ensure 5 colors
-        colors = extract_list(data.get("color_palette", []))
-        while len(colors) < 5:
-            colors.append(["#1a1a2e", "#e2b714", "#f5e6ca", "#16213e", "#c9a227"][len(colors)])
+        # Extract hashtags - ensure list of strings
+        hashtags = extract_list(data.get("hashtags", []))
+        hashtags = [str(h).strip("# ") for h in hashtags[:5]]  # Max 5, clean #
+        
+        # Extract color palette
+        color_palette = extract_list(data.get("color_palette", []))
+        color_palette = [str(c) for c in color_palette[:5]]
         
         return AmplifiedResult(
             success=True,
             prompt=extract_str(data.get("prompt", "")),
-            image_prompt=extract_str(data.get("image_prompt", data.get("prompt", ""))),
+            image_prompt=extract_str(data.get("image_prompt", "")),
             video_script=formatted_script,
-            hashtags=extract_list(data.get("hashtags", [])),
-            cta=extract_str(data.get("cta", "")),
-            color_palette=colors[:5],
-            style=extract_str(data.get("style", "")),
+            hashtags=hashtags,
+            cta=extract_str(data.get("cta", "Buy now!")),
+            color_palette=color_palette,
+            style=extract_str(data.get("style", "auto-detect")),
             text_overlay=extract_str(data.get("text_overlay", "")),
             sale_type=extract_str(data.get("sale_type", "")),
             emotion=extract_str(data.get("emotion", "")),

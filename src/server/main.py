@@ -2,7 +2,9 @@
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+import os
 
 from src.server.core.amplifier import AmplificationResult, amplify
 from src.server.database import init_db
@@ -15,7 +17,10 @@ from src.server.api.publish import router as publish_router
 # Initialize database
 init_db()
 
-app = FastAPI(title="Mis Redes Sociales API", version="0.1.0")
+# Create images directory
+os.makedirs("/home/jonathanh/proyectos/mis-redes-sociales/data/images", exist_ok=True)
+
+app = FastAPI(title="Mis Redes Sociales", version="0.1.0")
 
 # CORS
 app.add_middleware(
@@ -26,7 +31,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
+# Static files for generated images
+app.mount("/images", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/images"), name="images")
+
+# Routers
 app.include_router(campaigns_router)
 app.include_router(generate_router)
 app.include_router(diffuse_router)
@@ -67,7 +75,17 @@ async def amplify_prompt(request: AmplifyRequest) -> AmplifyResponse:
     if not request.idea.strip():
         raise HTTPException(status_code=400, detail="Idea cannot be empty")
 
-    result: AmplificationResult = amplify(request.idea, request.style_override)
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.info(f"Amplifying idea: {request.idea[:50]}")
+    
+    try:
+        result: AmplificationResult = await amplify(request.idea, request.style_override)
+        logger.info(f"Amplify result: llm_enhanced={result.llm_enhanced}")
+    except Exception as e:
+        logger.error(f"Amplify error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+    
     ap = result.amplified_prompt
     platform_dict = {
         k: {
@@ -112,6 +130,7 @@ async def amplify_prompt(request: AmplifyRequest) -> AmplifyResponse:
     return AmplifyResponse(
         success=True,
         campaign_id=campaign_id,
+        llm_enhanced=result.llm_enhanced,
         amplified_prompt=ap.image_prompt,
         image_prompt=ap.image_prompt,
         video_script=ap.video_script,

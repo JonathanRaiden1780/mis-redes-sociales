@@ -118,6 +118,8 @@ function Dashboard() {
   const [loading, setLoading] = useState(false)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [currentCampaignId, setCurrentCampaignId] = useState<number | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
 
   async function loadCampaigns() {
     try {
@@ -145,8 +147,29 @@ function Dashboard() {
 
   function handleResult(data: any) {
     setResult(data)
+    setGeneratedImageUrl(null)
     if (data.campaign_id) {
       setCurrentCampaignId(data.campaign_id)
+    }
+  }
+
+  async function handleGenerateImage() {
+    if (!currentCampaignId) return
+    setGenerating(true)
+    try {
+      const res = await fetch('/api/generate/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign_id: currentCampaignId, platform: 'instagram' }),
+      })
+      const data = await res.json()
+      if (data.success && data.image_url) {
+        setGeneratedImageUrl(data.image_url)
+      }
+    } catch (err) {
+      console.error('Failed to generate image:', err)
+    } finally {
+      setGenerating(false)
     }
   }
 
@@ -223,7 +246,12 @@ function Dashboard() {
             </div>
           ) : result ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <ResultPanel result={result} />
+              <ResultPanel 
+                result={result} 
+                onGenerateImage={handleGenerateImage}
+                generating={generating}
+                generatedImageUrl={generatedImageUrl}
+              />
               <PlatformGrid result={result} campaignId={currentCampaignId || 0} />
               <ManualDiffusion result={result} />
               <WhatsAppPanel campaignId={currentCampaignId || 0} />

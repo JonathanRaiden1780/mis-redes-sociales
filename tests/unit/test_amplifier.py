@@ -19,6 +19,11 @@ from src.server.core.amplifier.platform_adapter import (
 )
 from src.server.core.amplifier.prompt_builder import build_prompt
 
+# Helper para ejecutar async en tests síncronos
+def run_async(coro):
+    import asyncio
+    return asyncio.run(coro)
+
 
 def test_parse_simple_idea():
     """Test parsing a simple promotional idea."""
@@ -136,7 +141,7 @@ def test_build_diffusion_message():
 
 def test_full_amplification():
     """Test the full amplification pipeline."""
-    result = amplify("promoción de perfumes 2x800 pesos")
+    result = run_async(amplify("promoción de perfumes 2x800 pesos"))
     assert isinstance(result, AmplificationResult)
     assert result.parsed_idea.product_type == "perfumes"
     assert result.amplified_prompt.image_prompt != ""
@@ -147,7 +152,7 @@ def test_full_amplification():
 def test_full_amplification_empty() -> None:
     """Test full amplification with empty idea raises error."""
     try:
-        amplify("")
+        run_async(amplify(""))
         assert False, "Should have raised"
     except (ValueError, Exception):  # noqa: S110, BLE001
         pass
@@ -155,7 +160,7 @@ def test_full_amplification_empty() -> None:
 
 def test_amplify_response_structure():
     """Test that amplify returns all required fields."""
-    result = amplify("2x800 en perfumes, oferta especial")
+    result = run_async(amplify("2x800 en perfumes, oferta especial"))
     ap = result.amplified_prompt
 
     # Check all fields present

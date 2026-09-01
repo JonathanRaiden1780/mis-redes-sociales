@@ -168,7 +168,7 @@ class ContentGenerationService:
         prompt: str,
         platform: str,
     ) -> GenerationResult:
-        """Generate placeholder content for development."""
+        """Generate content using Pollinations.ai (free) as fallback."""
         import hashlib
         import time
         
@@ -178,12 +178,52 @@ class ContentGenerationService:
         
         logger.info(f"Fallback generation: {content_type} for {platform}")
         
+        if content_type == "image":
+            # Use Pollinations.ai for free image generation
+            try:
+                import httpx
+                import os
+                
+                # Determine dimensions based on platform
+                width = 768 if platform in ("instagram", "tiktok") else 1024
+                height = 1152 if platform in ("instagram", "tiktok") else 768
+                
+                encoded_prompt = prompt.replace(" ", "%20").replace(",", "%2C")
+                url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true"
+                
+                async with httpx.AsyncClient(timeout=60) as http_client:
+                    response = await http_client.get(url)
+                    
+                    if response.status_code == 200 and response.headers.get("content-type", "").startswith("image/"):
+                        # Save image locally
+                        filename = f"{content_hash}.png"
+                        save_dir = "/home/jonathanh/proyectos/mis-redes-sociales/data/images"
+                        os.makedirs(save_dir, exist_ok=True)
+                        save_path = f"{save_dir}/{filename}"
+                        
+                        with open(save_path, "wb") as f:
+                            f.write(response.content)
+                        
+                        logger.info(f"Image generated with Pollinations: {filename}")
+                        return GenerationResult(
+                            content_id=content_id,
+                            type="image",
+                            platform=platform,
+                            prompt=prompt,
+                            status="completed",
+                            result_url=f"/images/{filename}",
+                            metadata={"fallback": True, "provider": "pollinations"},
+                        )
+            except Exception as e:
+                logger.error(f"Pollinations generation failed: {e}")
+        
+        # If all fails, return placeholder
         return GenerationResult(
             content_id=content_id,
             type=content_type,
             platform=platform,
             prompt=prompt,
-            status="completed",  # Fallback completes immediately
+            status="completed",
             result_url=f"https://placeholder.example.com/{content_id}.{content_type}",
             metadata={
                 "fallback": True,

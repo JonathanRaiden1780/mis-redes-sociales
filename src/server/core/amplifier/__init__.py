@@ -22,7 +22,7 @@ class AmplificationResult:
     llm_enhanced: bool = False
 
 
-def amplify(
+async def amplify(
     raw_idea: str,
     style_override: str | None = None,
 ) -> AmplificationResult:
@@ -36,19 +36,12 @@ def amplify(
         
         amplifier = get_amplifier()
         
-        # Check if LLM is available (async) - use ThreadPoolExecutor to avoid event loop issues
-        import concurrent.futures
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(lambda: __import__('asyncio').run(amplifier.is_available()))
-            llm_available = future.result(timeout=5)
+        # Check if LLM is available
+        llm_available = await amplifier.is_available()
         
         if llm_available:
             # Use LLM for amplification
-            with concurrent.futures.ThreadPoolExecutor() as executor:
-                future = executor.submit(
-                    lambda: __import__('asyncio').run(amplifier.amplify(raw_idea, style_override or ""))
-                )
-                llm_result = future.result(timeout=30)
+            llm_result = await amplifier.amplify(raw_idea, style_override or "")
             
             if llm_result.success:
                 return _build_from_llm(llm_result, raw_idea)

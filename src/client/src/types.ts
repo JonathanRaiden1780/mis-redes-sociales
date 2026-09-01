@@ -1,5 +1,7 @@
 export interface AmplifyResponse {
   success: boolean
+  campaign_id?: number
+  llm_enhanced: boolean
   amplified_prompt: string
   image_prompt: string
   video_script: { time: string; scene: string; description: string }[]
