@@ -4,16 +4,17 @@ import PlatformPreview from './PlatformPreview'
 interface PlatformGridProps {
   result: AmplifyResponse
   campaignId: number
+  generatedImageUrl?: string | null
 }
 
 const platforms = [
-  { name: 'Instagram', icon: '📸', color: '#E1306C' },
-  { name: 'TikTok', icon: '🎵', color: '#00f2ea' },
-  { name: 'Facebook', icon: '👥', color: '#1877F2' },
-  { name: 'WhatsApp', icon: '💬', color: '#25D366' },
+  { name: 'instagram', label: 'Instagram', icon: '📸', color: '#E1306C' },
+  { name: 'tiktok', label: 'TikTok', icon: '🎵', color: '#00f2ea' },
+  { name: 'facebook', label: 'Facebook', icon: '👥', color: '#1877F2' },
+  { name: 'whatsapp', label: 'WhatsApp', icon: '💬', color: '#25D366' },
 ]
 
-export default function PlatformGrid({ result, campaignId }: PlatformGridProps) {
+export default function PlatformGrid({ result, campaignId, generatedImageUrl }: PlatformGridProps) {
   return (
     <div style={{
       background: 'rgba(15, 23, 42, 0.5)',
@@ -38,6 +39,9 @@ export default function PlatformGrid({ result, campaignId }: PlatformGridProps) 
               hashtags={pp.hashtags}
               color={platform.color}
               campaignId={campaignId}
+              caption={result.caption}
+              textOverlay={result.text_overlay}
+              imageUrl={generatedImageUrl}
             />
           )
         })}

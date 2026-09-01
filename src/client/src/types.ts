@@ -26,6 +26,7 @@ export interface AmplifyResponse {
 
 export interface Platform {
   name: string
+  label: string
   icon: string
   color: string
 }

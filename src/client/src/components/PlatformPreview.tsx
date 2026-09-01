@@ -1,47 +1,65 @@
 import { useState } from 'react'
-import { Copy, Check, Edit3, Image, Video, Loader2, AlertCircle } from 'lucide-react'
+import { Copy, Check, Image, Loader2, Send, Eye } from 'lucide-react'
 import type { Platform } from '../types'
 
 interface PlatformPreviewProps {
-  platform: Platform
+  platform: Platform & { label?: string }
   prompt: string
   format: string
   hashtags: string[]
   color: string
   campaignId: number
+  caption?: string
+  textOverlay?: string
+  imageUrl?: string | null
 }
 
-export default function PlatformPreview({ platform, prompt, format, hashtags, color, campaignId }: PlatformPreviewProps) {
+export default function PlatformPreview({ 
+  platform, 
+  prompt, 
+  format, 
+  hashtags, 
+  color, 
+  campaignId,
+  caption,
+  textOverlay,
+  imageUrl
+}: PlatformPreviewProps) {
   const [copied, setCopied] = useState(false)
   const [generating, setGenerating] = useState(false)
-  const [generatedType, setGeneratedType] = useState<string | null>(null)
-  const [generationResult, setGenerationResult] = useState<any>(null)
+  const [localImageUrl, setLocalImageUrl] = useState<string | null>(imageUrl || null)
+  const [showPreview, setShowPreview] = useState(false)
 
-  function copyToClipboard() {
-    navigator.clipboard.writeText(prompt)
+  function copyToClipboard(text: string) {
+    navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
-  async function generateContent(type: 'image' | 'video') {
+  async function generateContent() {
     setGenerating(true)
-    setGeneratedType(type)
-    setGenerationResult(null)
     try {
-      const res = await fetch(`/api/generate/${type}`, {
+      const res = await fetch(`/api/generate/image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ campaign_id: campaignId, platform: platform.name.toLowerCase() }),
       })
       const data = await res.json()
-      setGenerationResult(data)
+      if (data.success && data.image_url) {
+        setLocalImageUrl(data.image_url)
+      }
     } catch (err) {
       console.error(err)
-      setGenerationResult({ success: false, message: 'Error de conexión' })
     } finally {
       setGenerating(false)
-      setGeneratedType(null)
     }
+  }
+
+  const platformIcons: Record<string, string> = {
+    instagram: '📷',
+    tiktok: '🎵',
+    facebook: '👤',
+    whatsapp: '💬',
   }
 
   const formatLabels: Record<string, string> = {
@@ -52,179 +70,306 @@ export default function PlatformPreview({ platform, prompt, format, hashtags, co
 
   return (
     <div style={{
-      background: 'rgba(15, 23, 42, 0.4)',
+      background: 'rgba(15, 23, 42, 0.5)',
       border: '1px solid #1e293b',
       borderRadius: '12px',
-      padding: '16px'
+      overflow: 'hidden'
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            background: color + '15',
-            border: '1px solid ' + color + '30',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px'
-          }}>
-            {platform.icon}
-          </div>
-          <div>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'white' }}>{platform.name}</span>
-            <p style={{ fontSize: '11px', color: '#475569' }}>{formatLabels[format] || format}</p>
-          </div>
-        </div>
-        <span style={{ fontSize: '11px', color: '#475569', fontFamily: 'monospace' }}>{format}</span>
-      </div>
-      
-      <p style={{ fontSize: '12px', color: '#94a3b8', lineHeight: 1.5, marginBottom: '12px' }}>
-        {prompt.slice(0, 140)}...
-      </p>
-      
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
-        {hashtags.slice(0, 3).map((tag, i) => (
-          <span key={i} style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            padding: '2px 8px',
-            borderRadius: '4px',
-            fontSize: '11px',
-            fontWeight: 500,
-            background: 'rgba(59, 130, 246, 0.1)',
-            color: '#60a5fa'
-          }}>
-            {tag}
-          </span>
-        ))}
-        {hashtags.length > 3 && (
+      {/* Header */}
+      <div style={{
+        padding: '12px 16px',
+        borderBottom: '1px solid #1e293b',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '18px' }}>{platformIcons[platform.name.toLowerCase()] || '📱'}</span>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'white' }}>{platform.label}</span>
           <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            padding: '2px 8px',
+            fontSize: '10px',
+            padding: '2px 6px',
             borderRadius: '4px',
+            background: `${color}20`,
+            color: color
+          }}>{formatLabels[format] || format}</span>
+        </div>
+        <button
+          onClick={() => setShowPreview(!showPreview)}
+          style={{
+            padding: '4px 8px',
+            borderRadius: '4px',
+            border: '1px solid #1e293b',
+            background: showPreview ? 'rgba(139, 92, 246, 0.2)' : 'transparent',
+            color: showPreview ? '#a78bfa' : '#64748b',
             fontSize: '11px',
-            fontWeight: 500,
-            background: '#1e293b',
-            color: '#52525b'
-          }}>
-            +{hashtags.length - 3}
-          </span>
-        )}
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px'
+          }}
+        >
+          <Eye style={{ width: '12px', height: '12px' }} />
+          Preview
+        </button>
       </div>
 
-      {generationResult && (
-        <div style={{
-          marginBottom: '12px',
-          padding: '8px',
-          borderRadius: '6px',
-          background: generationResult.fallback ? 'rgba(251, 191, 36, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-          border: '1px solid ' + (generationResult.fallback ? 'rgba(251, 191, 36, 0.3)' : 'rgba(16, 185, 129, 0.3)')
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {generationResult.fallback ? (
-              <AlertCircle style={{ width: '12px', height: '12px', color: '#fbbf24' }} />
-            ) : (
-              <Check style={{ width: '12px', height: '12px', color: '#34d399' }} />
-            )}
-            <span style={{ fontSize: '11px', color: generationResult.fallback ? '#fbbf24' : '#34d399' }}>
-              {generationResult.fallback ? 'Modo placeholder (Agnes no disponible)' : 'Contenido generado'}
-            </span>
+      {/* Content */}
+      <div style={{ padding: '16px' }}>
+        {/* Prompt */}
+        <div style={{ marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>Prompt</p>
+            <button
+              onClick={() => copyToClipboard(prompt)}
+              style={{
+                padding: '2px 6px',
+                borderRadius: '3px',
+                border: '1px solid #1e293b',
+                background: 'transparent',
+                color: '#64748b',
+                fontSize: '10px',
+                cursor: 'pointer'
+              }}
+            >
+              {copied ? <Check style={{ width: '10px', height: '10px', color: '#34d399' }} /> : <Copy style={{ width: '10px', height: '10px' }} />}
+            </button>
+          </div>
+          <p style={{ fontSize: '12px', color: '#94a3b8', lineHeight: '1.5', maxHeight: '60px', overflow: 'hidden' }}>
+            {prompt}
+          </p>
+        </div>
+
+        {/* Caption */}
+        {caption && (
+          <div style={{ marginBottom: '12px' }}>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: '#64748b', marginBottom: '6px' }}>Caption</p>
+            <div style={{
+              background: 'rgba(16, 185, 129, 0.05)',
+              border: '1px solid rgba(16, 185, 129, 0.2)',
+              borderRadius: '6px',
+              padding: '8px'
+            }}>
+              <p style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: '1.5' }}>{caption}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Hashtags */}
+        <div style={{ marginBottom: '12px' }}>
+          <p style={{ fontSize: '11px', fontWeight: 500, color: '#64748b', marginBottom: '6px' }}>Hashtags</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+            {hashtags.slice(0, 4).map((tag, i) => (
+              <span key={i} style={{
+                fontSize: '10px',
+                padding: '2px 6px',
+                borderRadius: '3px',
+                background: 'rgba(139, 92, 246, 0.1)',
+                color: '#a78bfa'
+              }}>#{tag}</span>
+            ))}
           </div>
         </div>
-      )}
 
-      <div style={{ display: 'flex', gap: '6px', paddingTop: '12px', borderTop: '1px solid #1e293b' }}>
+        {/* Generate Button */}
         <button
-          onClick={copyToClipboard}
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '8px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 500,
-            color: '#71717a',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          {copied ? <Check style={{ width: '14px', height: '14px' }} /> : <Copy style={{ width: '14px', height: '14px' }} />}
-          {copied ? 'Copiado' : 'Copiar'}
-        </button>
-        <button
-          onClick={() => generateContent('image')}
+          onClick={generateContent}
           disabled={generating}
           style={{
-            flex: 1,
+            width: '100%',
+            padding: '10px',
+            borderRadius: '8px',
+            border: 'none',
+            background: generating ? '#1e293b' : 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
+            color: 'white',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: generating ? 'not-allowed' : 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            padding: '8px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 500,
-            color: generating && generatedType === 'image' ? '#8b5cf6' : '#71717a',
-            background: 'transparent',
-            border: 'none',
-            cursor: generating ? 'not-allowed' : 'pointer',
-            transition: 'all 0.15s ease'
+            opacity: generating ? 0.7 : 1
           }}
         >
-          {generating && generatedType === 'image' ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Image style={{ width: '14px', height: '14px' }} />}
-          Imagen
+          {generating ? (
+            <>
+              <Loader2 style={{ width: '14px', height: '14px' }} className="animate-spin" />
+              Generando...
+            </>
+          ) : (
+            <>
+              <Image style={{ width: '14px', height: '14px' }} />
+              Generar Imagen
+            </>
+          )}
         </button>
-        <button
-          onClick={() => generateContent('video')}
-          disabled={generating}
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '8px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 500,
-            color: generating && generatedType === 'video' ? '#8b5cf6' : '#71717a',
-            background: 'transparent',
-            border: 'none',
-            cursor: generating ? 'not-allowed' : 'pointer',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          {generating && generatedType === 'video' ? <Loader2 style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite' }} /> : <Video style={{ width: '14px', height: '14px' }} />}
-          Video
-        </button>
-        <button style={{
-          flex: 1,
+      </div>
+
+      {/* Preview Modal */}
+      {showPreview && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.85)',
+          zIndex: 1000,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '6px',
-          padding: '8px',
-          borderRadius: '6px',
-          fontSize: '12px',
-          fontWeight: 500,
-          color: '#71717a',
-          background: 'transparent',
-          border: 'none',
-          cursor: 'pointer',
-          transition: 'all 0.15s ease'
+          padding: '20px'
         }}>
-          <Edit3 style={{ width: '14px', height: '14px' }} />
-          Editar
-        </button>
-      </div>
+          <div style={{
+            background: '#1a1a2e',
+            borderRadius: '16px',
+            maxWidth: '400px',
+            width: '100%',
+            maxHeight: '90vh',
+            overflow: 'hidden',
+            border: '1px solid #2d2d44'
+          }}>
+            {/* Preview Header */}
+            <div style={{
+              padding: '16px',
+              borderBottom: '1px solid #2d2d44',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '20px' }}>{platformIcons[platform.name.toLowerCase()]}</span>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: 'white' }}>{platform.label}</span>
+              </div>
+              <button
+                onClick={() => setShowPreview(false)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #2d2d44',
+                  background: 'transparent',
+                  color: '#94a3b8',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                ✕ Cerrar
+              </button>
+            </div>
+
+            {/* Preview Content */}
+            <div style={{ padding: '20px' }}>
+              {/* Mockup de la publicación */}
+              <div style={{
+                background: '#0f0f1a',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                border: '1px solid #2d2d44'
+              }}>
+                {/* Imagen */}
+                <div style={{
+                  width: '100%',
+                  aspectRatio: format === '9:16' ? '9/16' : format === '1:1' ? '1/1' : '16/9',
+                  background: localImageUrl 
+                    ? `url(http://localhost:8000${localImageUrl}) center/cover no-repeat`
+                    : 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                  minHeight: '200px'
+                }}>
+                  {!localImageUrl && (
+                    <div style={{ textAlign: 'center', color: '#475569' }}>
+                      <Image style={{ width: '32px', height: '32px', marginBottom: '8px' }} />
+                      <p style={{ fontSize: '12px' }}>Generar imagen</p>
+                    </div>
+                  )}
+                  {textOverlay && localImageUrl && (
+                    <div style={{
+                      position: 'absolute',
+                      bottom: '20px',
+                      left: 0,
+                      right: 0,
+                      textAlign: 'center'
+                    }}>
+                      <span style={{
+                        fontSize: '24px',
+                        fontWeight: 700,
+                        color: '#f5e6ca',
+                        textShadow: '0 2px 8px rgba(0,0,0,0.8)',
+                        letterSpacing: '2px'
+                      }}>{textOverlay}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Caption area */}
+                <div style={{ padding: '16px' }}>
+                  <p style={{ fontSize: '13px', color: '#e2e8f0', lineHeight: '1.6', marginBottom: '12px' }}>
+                    {caption || 'Sin caption'}
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    {hashtags.map((tag, i) => (
+                      <span key={i} style={{
+                        fontSize: '11px',
+                        color: '#60a5fa'
+                      }}>#{tag}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+                <button
+                  onClick={generateContent}
+                  disabled={generating}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    borderRadius: '8px',
+                    border: '1px solid #2d2d44',
+                    background: 'transparent',
+                    color: '#94a3b8',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  {generating ? <Loader2 style={{ width: '14px', height: '14px' }} className="animate-spin" /> : <Image style={{ width: '14px', height: '14px' }} />}
+                  {generating ? 'Generando...' : 'Regenerar'}
+                </button>
+                <button
+                  style={{
+                    flex: 2,
+                    padding: '12px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
+                    color: 'white',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Send style={{ width: '14px', height: '14px' }} />
+                  Publicar en {platform.label}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

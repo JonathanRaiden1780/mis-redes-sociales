@@ -252,7 +252,7 @@ function Dashboard() {
                 generating={generating}
                 generatedImageUrl={generatedImageUrl}
               />
-              <PlatformGrid result={result} campaignId={currentCampaignId || 0} />
+              <PlatformGrid result={result} campaignId={currentCampaignId || 0} generatedImageUrl={generatedImageUrl} />
               <ManualDiffusion result={result} />
               <WhatsAppPanel campaignId={currentCampaignId || 0} />
             </div>
