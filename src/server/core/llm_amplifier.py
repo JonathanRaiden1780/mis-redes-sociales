@@ -179,6 +179,14 @@ class LLMPromptAmplifier:
         # Extract values with flexible handling
         def extract_str(val) -> str:
             if isinstance(val, str):
+                # Clean up enum descriptions (e.g., "luxury|premium|elegant" -> pick first or auto-detect)
+                if "|" in val and len(val) < 50:
+                    # It's an enum description, return auto-detect
+                    return "auto-detect"
+                # Remove common prefixes from enum descriptions
+                val = val.split(":")[-1].strip()  # "auto-detect based on..." -> "auto-detect based on..."
+                if val.startswith("auto-detect"):
+                    return "auto-detect"
                 return val
             if isinstance(val, dict):
                 return val.get("text", val.get("type", str(val)))
@@ -191,20 +199,55 @@ class LLMPromptAmplifier:
                 return [val]
             return []
         
+        # Valid values for enums
+        valid_styles = {"lujo", "premium", "elegante", "economico", "tendencia", "oferta", "auto-detect"}
+        valid_emotions = {"emocionante", "exclusivo", "sofisticado", "entusiasta", "urgente"}
+        valid_tones = {"urgente", "premium", "profesional", "entusiasta", "valor"}
+        valid_sale_types = {"bundle_deal", "percentage_discount", "flash_promo", "two_for_one", "free_offer", "limited_edition", "promotion"}
+        
+        def clean_enum(val: str, valid_set: set) -> str:
+            """Clean enum value to match valid options."""
+            val = val.lower().strip()
+            # Direct match
+            if val in valid_set:
+                return val
+            # Check if any valid value is contained
+            for v in valid_set:
+                if v in val:
+                    return v
+            # Spanish to English mapping for sale_type
+            spanish_to_english = {
+                "paquete": "bundle_deal",
+                "descuento": "percentage_discount",
+                "flash": "flash_promo",
+                "dos por uno": "two_for_one",
+                "gratis": "free_offer",
+                "limitado": "limited_edition",
+                "promocion": "promotion",
+            }
+            for eng, enum_val in spanish_to_english.items():
+                if eng in val:
+                    return enum_val
+            return "auto-detect"
+        
         # Handle video_script - ensure it has the right format
         video_script = data.get("video_script", [])
         formatted_script = []
         for i, scene in enumerate(video_script[:3]):  # Max 3 scenes
             if isinstance(scene, dict):
+                scene_name = extract_str(scene.get("scene", "Hook" if i == 0 else "Offer" if i == 1 else "CTA"))
+                # Map English scene names to Spanish
+                scene_map = {"Hook": "Hook", "Offer": "Oferta", "CTA": "CTA"}
+                scene_name = scene_map.get(scene_name, scene_name)
                 formatted_script.append({
                     "time": extract_str(scene.get("time", f"{i*2}-{(i+1)*2}s")),
-                    "scene": extract_str(scene.get("scene", "Hook" if i == 0 else "Offer" if i == 1 else "CTA")),
+                    "scene": scene_name,
                     "description": extract_str(scene.get("description", scene.get("visual", ""))),
                 })
             elif isinstance(scene, str):
                 formatted_script.append({
                     "time": f"{i*2}-{(i+1)*2}s",
-                    "scene": "Hook" if i == 0 else "Offer" if i == 1 else "CTA",
+                    "scene": "Hook" if i == 0 else "Oferta" if i == 1 else "CTA",
                     "description": scene,
                 })
         
@@ -213,8 +256,8 @@ class LLMPromptAmplifier:
             i = len(formatted_script)
             formatted_script.append({
                 "time": f"{i*2}-{(i+1)*2}s",
-                "scene": "Hook" if i == 0 else "Offer" if i == 1 else "CTA",
-                "description": f"Scene {i+1} visual content",
+                "scene": "Hook" if i == 0 else "Oferta" if i == 1 else "CTA",
+                "description": f"Escena {i+1} del contenido visual",
             })
         
         # Extract hashtags - ensure list of strings
@@ -225,6 +268,12 @@ class LLMPromptAmplifier:
         color_palette = extract_list(data.get("color_palette", []))
         color_palette = [str(c) for c in color_palette[:5]]
         
+        # Extract and clean enum values
+        style = clean_enum(extract_str(data.get("style", "")), valid_styles)
+        emotion = clean_enum(extract_str(data.get("emotion", "")), valid_emotions)
+        tone = clean_enum(extract_str(data.get("tone", "")), valid_tones)
+        sale_type = clean_enum(extract_str(data.get("sale_type", "")), valid_sale_types)
+        
         return AmplifiedResult(
             success=True,
             prompt=extract_str(data.get("prompt", "")),
@@ -234,11 +283,11 @@ class LLMPromptAmplifier:
             hashtags=hashtags,
             cta=extract_str(data.get("cta", "¡Compra ahora!")),
             color_palette=color_palette,
-            style=extract_str(data.get("style", "auto-detect")),
+            style=style,
             text_overlay=extract_str(data.get("text_overlay", "")),
-            sale_type=extract_str(data.get("sale_type", "")),
-            emotion=extract_str(data.get("emotion", "")),
-            tone=extract_str(data.get("tone", "")),
+            sale_type=sale_type,
+            emotion=emotion,
+            tone=tone,
             psychological_triggers=extract_list(data.get("psychological_triggers", [])),
             raw_response=response,
         )
