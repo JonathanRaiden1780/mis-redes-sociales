@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Copy, Check, Image, Loader2, Send, Eye } from 'lucide-react'
+import { Copy, Check, Image, Video, Loader2, Send, Eye } from 'lucide-react'
 import type { Platform } from '../types'
 
 interface PlatformPreviewProps {
-  platform: Platform & { label?: string }
+  platform: Platform
   prompt: string
   format: string
   hashtags: string[]
@@ -28,7 +28,9 @@ export default function PlatformPreview({
   const [copied, setCopied] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [localImageUrl, setLocalImageUrl] = useState<string | null>(imageUrl || null)
+  const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null)
   const [showPreview, setShowPreview] = useState(false)
+  const [generatingType, setGeneratingType] = useState<'image' | 'video' | null>(null)
 
   function copyToClipboard(text: string) {
     navigator.clipboard.writeText(text)
@@ -36,29 +38,35 @@ export default function PlatformPreview({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  async function generateContent() {
+  async function generateContent(type: 'image' | 'video') {
     setGenerating(true)
+    setGeneratingType(type)
     try {
-      const res = await fetch(`/api/generate/image`, {
+      const res = await fetch(`/api/generate/${type}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ campaign_id: campaignId, platform: platform.name.toLowerCase() }),
       })
       const data = await res.json()
-      if (data.success && data.image_url) {
-        setLocalImageUrl(data.image_url)
+      if (data.success) {
+        if (type === 'image' && data.image_url) {
+          setLocalImageUrl(data.image_url)
+        } else if (type === 'video' && data.video_url) {
+          setLocalVideoUrl(data.video_url)
+        }
       }
     } catch (err) {
       console.error(err)
     } finally {
       setGenerating(false)
+      setGeneratingType(null)
     }
   }
 
   const platformIcons: Record<string, string> = {
     instagram: '📷',
     tiktok: '🎵',
-    facebook: '👤',
+    facebook: '👥',
     whatsapp: '💬',
   }
 
@@ -171,39 +179,63 @@ export default function PlatformPreview({
           </div>
         </div>
 
-        {/* Generate Button */}
-        <button
-          onClick={generateContent}
-          disabled={generating}
-          style={{
-            width: '100%',
-            padding: '10px',
-            borderRadius: '8px',
-            border: 'none',
-            background: generating ? '#1e293b' : 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
-            color: 'white',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: generating ? 'not-allowed' : 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            opacity: generating ? 0.7 : 1
-          }}
-        >
-          {generating ? (
-            <>
+        {/* Generate Buttons */}
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => generateContent('image')}
+            disabled={generating}
+            style={{
+              flex: 1,
+              padding: '10px',
+              borderRadius: '8px',
+              border: 'none',
+              background: generating && generatingType === 'image' ? '#1e293b' : 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
+              color: 'white',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: generating ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              opacity: generating && generatingType !== 'image' ? 0.5 : 1
+            }}
+          >
+            {generating && generatingType === 'image' ? (
               <Loader2 style={{ width: '14px', height: '14px' }} className="animate-spin" />
-              Generando...
-            </>
-          ) : (
-            <>
+            ) : (
               <Image style={{ width: '14px', height: '14px' }} />
-              Generar Imagen
-            </>
-          )}
-        </button>
+            )}
+            Imagen
+          </button>
+          <button
+            onClick={() => generateContent('video')}
+            disabled={generating}
+            style={{
+              flex: 1,
+              padding: '10px',
+              borderRadius: '8px',
+              border: 'none',
+              background: generating && generatingType === 'video' ? '#1e293b' : 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
+              color: 'white',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: generating ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              opacity: generating && generatingType !== 'video' ? 0.5 : 1
+            }}
+          >
+            {generating && generatingType === 'video' ? (
+              <Loader2 style={{ width: '14px', height: '14px' }} className="animate-spin" />
+            ) : (
+              <Video style={{ width: '14px', height: '14px' }} />
+            )}
+            Video
+          </button>
+        </div>
       </div>
 
       {/* Preview Modal */}
@@ -267,7 +299,7 @@ export default function PlatformPreview({
                 overflow: 'hidden',
                 border: '1px solid #2d2d44'
               }}>
-                {/* Imagen */}
+                {/* Media (Image or Video) */}
                 <div style={{
                   width: '100%',
                   aspectRatio: format === '9:16' ? '9/16' : format === '1:1' ? '1/1' : '16/9',
@@ -280,13 +312,19 @@ export default function PlatformPreview({
                   position: 'relative',
                   minHeight: '200px'
                 }}>
-                  {!localImageUrl && (
+                  {localVideoUrl ? (
+                    <video
+                      src={`http://localhost:8000${localVideoUrl}`}
+                      controls
+                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                  ) : !localImageUrl ? (
                     <div style={{ textAlign: 'center', color: '#475569' }}>
                       <Image style={{ width: '32px', height: '32px', marginBottom: '8px' }} />
-                      <p style={{ fontSize: '12px' }}>Generar imagen</p>
+                      <p style={{ fontSize: '12px' }}>Generar imagen o video</p>
                     </div>
-                  )}
-                  {textOverlay && localImageUrl && (
+                  ) : null}
+                  {textOverlay && localImageUrl && !localVideoUrl && (
                     <div style={{
                       position: 'absolute',
                       bottom: '20px',
@@ -324,7 +362,7 @@ export default function PlatformPreview({
               {/* Action Buttons */}
               <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
                 <button
-                  onClick={generateContent}
+                  onClick={() => generateContent('image')}
                   disabled={generating}
                   style={{
                     flex: 1,
@@ -342,8 +380,8 @@ export default function PlatformPreview({
                     gap: '6px'
                   }}
                 >
-                  {generating ? <Loader2 style={{ width: '14px', height: '14px' }} className="animate-spin" /> : <Image style={{ width: '14px', height: '14px' }} />}
-                  {generating ? 'Generando...' : 'Regenerar'}
+                  <Image style={{ width: '14px', height: '14px' }} />
+                  Regenerar
                 </button>
                 <button
                   style={{

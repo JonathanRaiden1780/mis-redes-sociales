@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Upload, X, Loader2 } from 'lucide-react'
+import { Upload, X, Loader2, Check } from 'lucide-react'
 
 interface ImageUploaderProps {
   onImageUploaded: (imageUrl: string) => void
@@ -9,6 +9,7 @@ interface ImageUploaderProps {
 export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
@@ -16,6 +17,7 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
     if (!file) return
 
     setError(null)
+    setSuccess(false)
     setUploading(true)
 
     try {
@@ -31,6 +33,8 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
       
       if (data.success) {
         onImageUploaded(data.url)
+        setSuccess(true)
+        setTimeout(() => setSuccess(false), 3000)
       } else {
         setError(data.detail || 'Error al subir imagen')
       }
@@ -43,6 +47,8 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
 
   function handleRemoveImage() {
     onImageUploaded('')
+    setSuccess(false)
+    setError(null)
   }
 
   return (
@@ -56,8 +62,9 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
           position: 'relative',
           borderRadius: '8px',
           overflow: 'hidden',
-          border: '1px solid #1e293b',
-          background: 'rgba(15, 23, 42, 0.5)'
+          border: success ? '2px solid #10b981' : '1px solid #1e293b',
+          background: 'rgba(15, 23, 42, 0.5)',
+          transition: 'border-color 0.3s'
         }}>
           <img
             src={`http://localhost:8000${uploadedImage}`}
@@ -69,6 +76,31 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
               display: 'block'
             }}
           />
+          {success && (
+            <div style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'rgba(16, 185, 129, 0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <div style={{
+                background: '#10b981',
+                borderRadius: '50%',
+                width: '40px',
+                height: '40px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <Check style={{ width: '24px', height: '24px', color: 'white' }} />
+              </div>
+            </div>
+          )}
           <button
             onClick={handleRemoveImage}
             style={{
@@ -94,7 +126,7 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
         <div
           onClick={() => fileInputRef.current?.click()}
           style={{
-            border: '2px dashed #1e293b',
+            border: error ? '2px solid #ef4444' : success ? '2px solid #10b981' : '2px dashed #1e293b',
             borderRadius: '8px',
             padding: '20px',
             textAlign: 'center',
@@ -102,16 +134,19 @@ export default function ImageUploader({ onImageUploaded, uploadedImage }: ImageU
             opacity: uploading ? 0.7 : 1,
             transition: 'border-color 0.2s'
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#8b5cf6' }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#1e293b' }}
+          onMouseEnter={(e) => { if (!uploading) e.currentTarget.style.borderColor = '#8b5cf6' }}
+          onMouseLeave={(e) => { if (!uploading) e.currentTarget.style.borderColor = '#1e293b' }}
         >
           {uploading ? (
-            <Loader2 style={{ width: '24px', height: '24px', color: '#8b5cf6' }} className="animate-spin" />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              <Loader2 style={{ width: '24px', height: '24px', color: '#8b5cf6' }} className="animate-spin" />
+              <p style={{ fontSize: '12px', color: '#64748b' }}>Subiendo imagen...</p>
+            </div>
           ) : (
             <>
-              <Upload style={{ width: '24px', height: '24px', color: '#475569', margin: '0 auto 8px' }} />
+              <Upload style={{ width: '24px', height: '24px', color: success ? '#10b981' : '#475569', margin: '0 auto 8px' }} />
               <p style={{ fontSize: '12px', color: '#64748b' }}>
-                Click para subir imagen del producto
+                {success ? '¡Imagen cargada con éxito!' : 'Click para subir imagen del producto'}
               </p>
               <p style={{ fontSize: '10px', color: '#475569', marginTop: '4px' }}>
                 JPG, PNG, WEBP (máx. 10MB)

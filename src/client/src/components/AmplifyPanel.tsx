@@ -20,6 +20,7 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
   const [idea, setIdea] = useState('')
   const [style, setStyle] = useState('')
   const [saved, setSaved] = useState(false)
+  const [uploadedImage, setUploadedImage] = useState<string | null>(null)
 
   async function handleAmplify() {
     if (!idea.trim()) return
@@ -33,7 +34,8 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
           idea, 
           style_override: style || undefined,
           save_campaign: true,
-          campaign_name: idea.slice(0, 40)
+          campaign_name: idea.slice(0, 40),
+          reference_image: uploadedImage
         }),
       })
       const data = await res.json()
@@ -136,10 +138,9 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
 
         <ImageUploader
           onImageUploaded={(url) => {
-            // Store uploaded image URL in state if needed
-            console.log('Image uploaded:', url)
+            setUploadedImage(url || null)
           }}
-          uploadedImage={null}
+          uploadedImage={uploadedImage}
         />
 
         <button
@@ -159,25 +160,27 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
             fontSize: '14px',
             fontWeight: 500,
             cursor: loading || !idea.trim() ? 'not-allowed' : 'pointer',
-            transition: 'all 0.15s ease'
+            transition: 'all 0.15s ease',
+            position: 'relative',
+            overflow: 'hidden'
           }}
         >
           {loading ? (
-            <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{
-                width: '16px',
-                height: '16px',
+                width: '18px',
+                height: '18px',
                 border: '2px solid rgba(255,255,255,0.3)',
                 borderTopColor: 'white',
                 borderRadius: '50%',
-                animation: 'spin 1s linear infinite'
+                animation: 'spin 0.8s linear infinite'
               }} />
-              Amplificando...
-            </>
+              <span>Amplificando...</span>
+            </div>
           ) : (
             <>
               <Sparkles style={{ width: '16px', height: '16px' }} />
-              Amplificar Idea
+              <span>Amplificar Idea</span>
             </>
           )}
         </button>
