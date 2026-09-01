@@ -27,6 +27,7 @@ class GenerateResponse(BaseModel):
     message: str = ""
     fallback: bool = False
     image_url: Optional[str] = None
+    video_url: Optional[str] = None
 
 
 @router.post("/image", response_model=GenerateResponse)
@@ -158,8 +159,9 @@ async def generate_video(request: GenerateRequest) -> GenerateResponse:
                 content_id=db_content.id,
                 task_id=result.content_id,
                 status=result.status,
-                message=f"Video generation {'started' if result.status == 'pending' else 'completed'} ({request.mode} mode)",
+                message=f"Video generado exitosamente ({request.mode})",
                 fallback=result.metadata.get("fallback", False),
+                video_url=result.result_url,
             )
         finally:
             db.close()
