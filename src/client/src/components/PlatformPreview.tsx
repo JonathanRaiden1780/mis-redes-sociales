@@ -45,12 +45,17 @@ export default function PlatformPreview({
       const res = await fetch(`/api/generate/${type}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: campaignId, platform: platform.name.toLowerCase() }),
+        body: JSON.stringify({ 
+          campaign_id: campaignId, 
+          platform: platform.name.toLowerCase(),
+          prompt: prompt
+        }),
       })
       const data = await res.json()
       if (data.success) {
         if (type === 'image' && data.image_url) {
           setLocalImageUrl(data.image_url)
+          setLocalVideoUrl(null)
         } else if (type === 'video' && data.video_url) {
           setLocalVideoUrl(data.video_url)
         }

@@ -1,21 +1,24 @@
-"""API endpoints for content generation with image support."""
+"""API endpoints for content generation with image and video support."""
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 
-from src.server.core.content_generator import ContentGenerationService, GenerationConfig
+from src.server.core.content_generator import ContentGenerationService
 from src.server.core.image_service import get_image_service
+from src.server.core.video_service import get_video_service
 
 router = APIRouter(prefix="/api/generate", tags=["generate"])
 
 
 class GenerateRequest(BaseModel):
     """Request to generate content."""
-    campaign_id: int
+    campaign_id: Optional[int] = None
     platform: str = "instagram"
     content_type: str = "image"  # image, video
     mode: str = "simple"  # simple, creative, manuscript, anchor
+    prompt: Optional[str] = None
+    reference_image: Optional[str] = None
 
 
 class GenerateResponse(BaseModel):
@@ -32,88 +35,66 @@ class GenerateResponse(BaseModel):
 
 @router.post("/image", response_model=GenerateResponse)
 async def generate_image(request: GenerateRequest) -> GenerateResponse:
-    """Generate an image from a campaign's amplified prompt."""
+    """Generate an image from a campaign's amplified prompt or direct prompt."""
     try:
-        from src.server.database import SessionLocal
-        from src.server.models.database import Campaign, GeneratedContent
+        prompt = request.prompt
+        reference_image = request.reference_image
         
-        db = SessionLocal()
-        try:
-            campaign = db.query(Campaign).filter(Campaign.id == request.campaign_id).first()
-            if not campaign:
-                raise HTTPException(status_code=404, detail="Campaign not found")
+        # Get prompt from campaign if no direct prompt provided
+        if not prompt and request.campaign_id:
+            from src.server.database import SessionLocal
+            from src.server.models.database import Campaign, GeneratedContent
             
-            # Try Agnes first
-            service = ContentGenerationService()
-            agnes_result = await service.generate_image(
-                prompt=campaign.amplified_prompt,
-                platform=request.platform,
-            )
-            
-            if agnes_result.status == "completed":
-                db_content = GeneratedContent(
-                    campaign_id=request.campaign_id,
-                    content_type="image",
-                    platform=request.platform,
-                    prompt=campaign.amplified_prompt,
-                    status="completed",
-                    result_url=agnes_result.result_url or "",
-                    metadata_json={"provider": "agnes"},
-                )
-                db.add(db_content)
-                db.commit()
-                db.refresh(db_content)
-                
-                return GenerateResponse(
-                    success=True,
-                    content_id=db_content.id,
-                    task_id=agnes_result.content_id,
-                    status="completed",
-                    message="Image generated successfully with Agnes",
-                    fallback=False,
-                    image_url=agnes_result.result_url,
-                )
-            
-            # Fallback: use Pollinations.ai
-            image_service = get_image_service()
-            image_result = await image_service.generate(
-                prompt=campaign.amplified_prompt,
-                width=768 if request.platform in ("instagram", "tiktok") else 1024,
-                height=1152 if request.platform in ("instagram", "tiktok") else 768,
-            )
-            
-            if image_result.success:
-                db_content = GeneratedContent(
-                    campaign_id=request.campaign_id,
-                    content_type="image",
-                    platform=request.platform,
-                    prompt=campaign.amplified_prompt,
-                    status="completed",
-                    result_url=image_result.image_url or "",
-                    metadata_json={"provider": image_result.provider},
-                )
-                db.add(db_content)
-                db.commit()
-                db.refresh(db_content)
-                
-                return GenerateResponse(
-                    success=True,
-                    content_id=db_content.id,
-                    task_id="",
-                    status="completed",
-                    message="Image generated with Pollinations.ai (free)",
-                    fallback=True,
-                    image_url=image_result.image_url,
-                )
-            
+            db = SessionLocal()
+            try:
+                campaign = db.query(Campaign).filter(Campaign.id == request.campaign_id).first()
+                if campaign:
+                    prompt = campaign.amplified_prompt
+            finally:
+                db.close()
+        
+        if not prompt:
+            raise HTTPException(status_code=400, detail="No prompt provided")
+        
+        # Try Agnes first
+        service = ContentGenerationService()
+        agnes_result = await service.generate_image(
+            prompt=prompt,
+            platform=request.platform,
+            reference_image=reference_image,
+        )
+        
+        if agnes_result.status == "completed" and agnes_result.result_url:
             return GenerateResponse(
-                success=False,
-                status="failed",
-                message="Image generation failed",
+                success=True,
+                status="completed",
+                message="Imagen generada con Agnes",
+                fallback=False,
+                image_url=agnes_result.result_url,
             )
-            
-        finally:
-            db.close()
+        
+        # Fallback: use Pollinations.ai
+        image_service = get_image_service()
+        image_result = await image_service.generate(
+            prompt=prompt,
+            width=768 if request.platform in ("instagram", "tiktok") else 1024,
+            height=1152 if request.platform in ("instagram", "tiktok") else 768,
+        )
+        
+        if image_result.success:
+            return GenerateResponse(
+                success=True,
+                status="completed",
+                message="Imagen generada con Pollinations.ai",
+                fallback=True,
+                image_url=image_result.image_url,
+            )
+        
+        return GenerateResponse(
+            success=False,
+            status="failed",
+            message="No se pudo generar la imagen",
+        )
             
     except HTTPException:
         raise
@@ -123,48 +104,72 @@ async def generate_image(request: GenerateRequest) -> GenerateResponse:
 
 @router.post("/video", response_model=GenerateResponse)
 async def generate_video(request: GenerateRequest) -> GenerateResponse:
-    """Generate a video from a campaign's amplified prompt."""
+    """Generate a video from a campaign's amplified prompt or direct prompt."""
     try:
-        from src.server.database import SessionLocal
-        from src.server.models.database import Campaign, GeneratedContent
+        prompt = request.prompt
+        reference_image = request.reference_image
         
-        db = SessionLocal()
-        try:
-            campaign = db.query(Campaign).filter(Campaign.id == request.campaign_id).first()
-            if not campaign:
-                raise HTTPException(status_code=404, detail="Campaign not found")
+        # Get prompt from campaign if no direct prompt provided
+        if not prompt and request.campaign_id:
+            from src.server.database import SessionLocal
+            from src.server.models.database import Campaign
             
-            service = ContentGenerationService()
-            result = await service.generate_video(
-                prompt=campaign.amplified_prompt,
-                platform=request.platform,
-                mode=request.mode,
+            db = SessionLocal()
+            try:
+                campaign = db.query(Campaign).filter(Campaign.id == request.campaign_id).first()
+                if campaign:
+                    prompt = campaign.amplified_prompt
+            finally:
+                db.close()
+        
+        if not prompt:
+            raise HTTPException(status_code=400, detail="No prompt provided")
+        
+        # Generate video using ffmpeg from text prompt
+        video_service = get_video_service()
+        
+        # First generate an image from the prompt, then convert to video
+        image_service = get_image_service()
+        image_result = await image_service.generate(
+            prompt=prompt,
+            width=768 if request.platform in ("instagram", "tiktok") else 1024,
+            height=1152 if request.platform in ("instagram", "tiktok") else 768,
+        )
+        
+        if not image_result.success:
+            return GenerateResponse(
+                success=False,
+                status="failed",
+                message="No se pudo generar la imagen base para el video",
             )
-            
-            db_content = GeneratedContent(
-                campaign_id=request.campaign_id,
-                content_type="video",
-                platform=request.platform,
-                prompt=campaign.amplified_prompt,
-                status=result.status,
-                result_url=result.result_url or "",
-                metadata_json=result.metadata,
-            )
-            db.add(db_content)
-            db.commit()
-            db.refresh(db_content)
-            
+        
+        # Get the full image path - fix: extract filename from URL
+        image_filename = image_result.image_url.split("/")[-1]
+        image_path = f"/home/jonathanh/proyectos/mis-redes-sociales/data/images/{image_filename}"
+        
+        # Generate video from image
+        video_result = await video_service.generate(
+            image_path=image_path,
+            text_overlay=request.prompt[:30] if request.prompt else "",
+            duration=6,
+            width=768 if request.platform in ("instagram", "tiktok") else 1024,
+            height=1152 if request.platform in ("instagram", "tiktok") else 768,
+        )
+        
+        if video_result.success:
             return GenerateResponse(
                 success=True,
-                content_id=db_content.id,
-                task_id=result.content_id,
-                status=result.status,
-                message=f"Video generado exitosamente ({request.mode})",
-                fallback=result.metadata.get("fallback", False),
-                video_url=result.result_url,
+                status="completed",
+                message="Video generado exitosamente",
+                fallback=True,
+                video_url=video_result.video_url,
             )
-        finally:
-            db.close()
+        
+        return GenerateResponse(
+            success=False,
+            status="failed",
+            message="No se pudo generar el video",
+        )
             
     except HTTPException:
         raise

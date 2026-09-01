@@ -1,13 +1,11 @@
-"""Video generation service using ffmpeg."""
+"""Video generation service using Pillow + imageio."""
 
 import os
 import logging
-import asyncio
 import hashlib
 import time
-import subprocess
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -16,13 +14,12 @@ logger = logging.getLogger(__name__)
 class VideoGenerationResult:
     """Result of video generation."""
     success: bool
-    video_url: str | None = None
-    provider: str = ""
+    video_url: str = ""
     error: str = ""
 
 
 class VideoGenerationService:
-    """Service for generating videos from images."""
+    """Service for generating videos from images using Pillow."""
 
     def __init__(self):
         self.output_dir = "/home/jonathanh/proyectos/mis-redes-sociales/data/videos"
@@ -32,15 +29,15 @@ class VideoGenerationService:
         self,
         image_path: str,
         text_overlay: str = "",
-        caption: str = "",
         duration: int = 6,
         width: int = 768,
         height: int = 1152,
     ) -> VideoGenerationResult:
         """Generate a video from an image with text overlay."""
         try:
-            import hashlib
-            import time
+            from PIL import Image, ImageDraw, ImageFont
+            import imageio
+            import numpy as np
             
             # Generate unique filename
             content_hash = hashlib.md5(f"{image_path}{text_overlay}{time.time()}".encode()).hexdigest()[:12]
@@ -48,83 +45,68 @@ class VideoGenerationService:
             output_path = f"{self.output_dir}/{output_filename}"
             
             # Check if input image exists
-            if not os.path.exists(image_path):
-                return VideoGenerationResult(success=False, error="Input image not found")
+            full_image_path = image_path
+            if not os.path.exists(full_image_path):
+                alt_path = f"/home/jonathanh/proyectos/mis-redes-sociales/data/images/{os.path.basename(image_path)}"
+                if os.path.exists(alt_path):
+                    full_image_path = alt_path
+                else:
+                    return VideoGenerationResult(success=False, error=f"Input image not found: {image_path}")
             
-            # Generate video using ffmpeg
-            success = await self._create_video_with_ffmpeg(
-                image_path=image_path,
-                output_path=output_path,
-                text_overlay=text_overlay,
-                duration=duration,
-                width=width,
-                height=height,
-            )
+            # Open and resize image
+            img = Image.open(full_image_path)
+            img = img.convert("RGB")
+            img = img.resize((width, height), Image.Resampling.LANCZOS)
             
-            if success and os.path.exists(output_path):
-                return VideoGenerationResult(
-                    success=True,
-                    video_url=f"/videos/{output_filename}",
-                    provider="ffmpeg",
+            # Add text overlay
+            if text_overlay:
+                draw = ImageDraw.Draw(img)
+                
+                # Try to load a font, fall back to default
+                try:
+                    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 48)
+                except Exception:
+                    try:
+                        font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 48)
+                    except Exception:
+                        font = ImageFont.load_default()
+                
+                # Calculate text position (centered)
+                bbox = draw.textbbox((0, 0), text_overlay, font=font)
+                text_width = bbox[2] - bbox[0]
+                text_height = bbox[3] - bbox[1]
+                x = (width - text_width) // 2
+                y = (height - text_height) // 2
+                
+                # Draw text with background box
+                padding = 20
+                draw.rectangle(
+                    [x - padding, y - padding, x + text_width + padding, y + text_height + padding],
+                    fill=(0, 0, 0)
                 )
-            else:
-                return VideoGenerationResult(success=False, error="Video generation failed")
+                draw.text((x, y), text_overlay, fill=(255, 255, 255), font=font)
+            
+            # Create video frames (loop image for duration at 24 fps)
+            fps = 24
+            num_frames = duration * fps
+            frames = [np.array(img)] * num_frames
+            
+            # Save as MP4 using imageio
+            writer = imageio.get_writer(output_path, fps=fps, quality=8)
+            for frame in frames:
+                writer.append_data(frame)
+            writer.close()
+            
+            logger.info(f"Video generated: {output_path}")
+            
+            return VideoGenerationResult(
+                success=True,
+                video_url=f"/videos/{output_filename}",
+            )
                 
         except Exception as e:
             logger.error(f"Video generation failed: {e}")
             return VideoGenerationResult(success=False, error=str(e))
-
-    async def _create_video_with_ffmpeg(
-        self,
-        image_path: str,
-        output_path: str,
-        text_overlay: str,
-        duration: int,
-        width: int,
-        height: int,
-    ) -> bool:
-        """Create video from image using ffmpeg."""
-        try:
-            # Build video filter chain
-            vf_chain = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
-            
-            # Add text overlay if provided
-            if text_overlay:
-                safe_text = text_overlay.replace(":", "\\:").replace("'", "").replace('"', "")
-                vf_chain += f",drawtext=text='{safe_text}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.5"
-            
-            # Build ffmpeg command
-            cmd = [
-                "ffmpeg", "-y",
-                "-loop", "1",
-                "-i", image_path,
-                "-vf", vf_chain,
-                "-t", str(duration),
-                "-c:v", "libx264",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                output_path,
-            ]
-            
-            # Run ffmpeg
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            
-            stdout, stderr = await process.communicate()
-            
-            if process.returncode == 0:
-                logger.info(f"Video generated: {output_path}")
-                return True
-            else:
-                logger.error(f"ffmpeg error: {stderr.decode()}")
-                return False
-                
-        except Exception as e:
-            logger.error(f"ffmpeg execution failed: {e}")
-            return False
 
 
 # Singleton
