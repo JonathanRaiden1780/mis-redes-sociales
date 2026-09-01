@@ -33,6 +33,7 @@ app.add_middleware(
 
 # Static files for generated images
 app.mount("/images", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/images"), name="images")
+app.mount("/videos", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/videos"), name="videos")
 
 # Routers
 app.include_router(campaigns_router)
