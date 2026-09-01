@@ -100,6 +100,7 @@ def _build_from_llm(llm_result, raw_idea: str = "") -> AmplificationResult:
         style=llm_result.style,
         text_overlay=llm_result.text_overlay,
         platform_prompts={k: v.prompt for k, v in platform_prompts.items()},
+        caption=llm_result.caption,
     )
     
     # Build IntentAnalysis

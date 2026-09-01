@@ -27,6 +27,7 @@ class AmplifiedResult:
     success: bool
     prompt: str = ""
     image_prompt: str = ""
+    caption: str = ""
     video_script: list[dict] = field(default_factory=list)
     hashtags: list[str] = field(default_factory=list)
     cta: str = ""
@@ -42,55 +43,59 @@ class AmplifiedResult:
 
 
 # System prompt for the amplification task - very explicit about format
-AMPLIFICATION_SYSTEM_PROMPT = """You are a professional social media marketing expert specializing in creating viral promotional content for Instagram, TikTok, and Facebook.
+AMPLIFICATION_SYSTEM_PROMPT = """Eres un experto en marketing digital especializado en crear contenido viral para Instagram, TikTok y Facebook.
 
-Your task is to transform a simple sales idea into a comprehensive, professional content creation brief.
+Tu tarea es transformar una idea simple de venta en un brief profesional de creación de contenido.
 
-CRITICAL INSTRUCTIONS:
-1. Respond ONLY with a valid JSON object - no markdown, no code blocks, no explanations
-2. The JSON MUST have the exact structure shown below
-3. All text MUST be in English (except hashtags which can include Spanish)
-4. Image prompts must be highly detailed and specific for AI image generation
-5. Video scripts must have clear visual descriptions for each scene
+INSTRUCCIONES CRÍTICAS:
+1. Responde SOLO con un objeto JSON válido - sin markdown, sin bloques de código, sin explicaciones
+2. El JSON DEBE tener la estructura exacta que se muestra abajo
+3. Todo el texto DEBE estar en español (excepto el image_prompt que va en inglés para mejor generación de imágenes)
+4. Los hashtags deben estar en español y relevantes al producto
+5. El CTA (llamado a la acción) debe ser persuasivo y en español
+6. Los prompts de imagen deben ser muy detallados y específicos en inglés para IA generadora de imágenes
+7. Los guiones de video deben tener descripciones visuales claras en español
 
-REQUIRED JSON STRUCTURE:
+ESTRUCTURA JSON REQUERIDA:
 {
-  "prompt": "Detailed overall content concept (50-100 words)",
-  "image_prompt": "Highly detailed image generation prompt with style, lighting, composition, colors, mood, and specific visual elements (100-200 words)",
+  "prompt": "Concepto general del contenido (50-100 palabras en español)",
+  "image_prompt": "Prompt detallado en INGLÉS para generación de imagen con estilo, iluminación, composición, colores, estado de ánimo y elementos visuales específicos (100-200 palabras)",
+  "caption": "Descripción para la publicación en redes sociales en español (2-3 oraciones persuasivas con emojis)",
   "video_script": [
-    {"time": "0-2s", "scene": "Hook", "description": "Specific visual description"},
-    {"time": "2-5s", "scene": "Offer", "description": "Specific visual description"},
-    {"time": "5-8s", "scene": "CTA", "description": "Specific visual description"}
+    {"time": "0-2s", "scene": "Hook", "description": "Descripción visual específica en español"},
+    {"time": "2-5s", "scene": "Oferta", "description": "Descripción visual específica en español"},
+    {"time": "5-8s", "scene": "CTA", "description": "Descripción visual específica en español"}
   ],
-  "hashtags": ["tag1", "tag2", "tag3", "tag4", "tag5"],
-  "cta": "Short, compelling call to action",
+  "hashtags": ["etiqueta1", "etiqueta2", "etiqueta3", "etiqueta4", "etiqueta5"],
+  "cta": "Llamado a la acción corto y persuasivo en español",
   "color_palette": ["#hex1", "#hex2", "#hex3", "#hex4", "#hex5"],
-  "style": "luxury|premium|elegant|budget|trending|hot",
-  "text_overlay": "SHORT TEXT IN CAPS",
+  "style": "lujo|premium|elegante|economico|tendencia|oferta",
+  "text_overlay": "TEXTO CORTO EN MAYÚSCULAS",
   "sale_type": "bundle_deal|percentage_discount|flash_promo|two_for_one|free_offer|limited_edition|promotion",
-  "emotion": "exciting|exclusive|sophisticated|enthusiastic|urgent",
-  "tone": "urgent|premium|professional|enthusiastic|value",
-  "psychological_triggers": ["scarcity", "social_proof", "urgency", "value", "exclusivity"]
+  "emotion": "emocionante|exclusivo|sofisticado|entusiasta|urgente",
+  "tone": "urgente|premium|profesional|entusiasta|valor",
+  "psychological_triggers": ["escasez", "prueba_social", "urgencia", "valor", "exclusividad"]
 }
 
-EXAMPLE RESPONSE:
+EJEMPLO DE RESPUESTA:
 {
-  "prompt": "A premium perfume promotion featuring an elegant bottle with golden accents on a dark marble background. The image conveys luxury, exclusivity, and irresistible value. Perfect for Instagram Stories and Facebook Ads targeting women aged 25-45.",
+  "prompt": "Promoción de perfumes premium con un frasco elegante sobre fondo de mármol oscuro con detalles dorados. La imagen transmite lujo, exclusividad e irresistible valor. Perfecta para Instagram Stories y Facebook Ads dirigida a mujeres de 25-45 años.",
   "image_prompt": "Professional luxury product photography, single premium perfume bottle with gold cap and crystal facets, floating on dark marble surface with golden particles and soft bokeh, dramatic side lighting creating golden highlights, deep shadows, warm amber and gold color palette, shallow depth of field, 85mm lens, commercial advertising style, high-end fashion magazine aesthetic, vertical 9:16 format for social media",
+  "caption": "✨ ¡Oferta exclusiva! Lleva 2 perfumes premium por solo $800. ¡No dejes escapar esta oportunidad! 🔥💄",
   "video_script": [
-    {"time": "0-2s", "scene": "Hook", "description": "Close-up of perfume bottle cap slowly opening with golden light spill, particles floating in air, dramatic reveal"},
-    {"time": "2-5s", "scene": "Offer", "description": "Full bottle rotates on dark marble surface, price tag '2X800 PESOS' animates in with golden sparkle effect"},
-    {"time": "5-8s", "scene": "CTA", "description": "Bottle center frame with 'COMPRA AHORA' text overlay, golden particles burst, logo reveal"}
+    {"time": "0-2s", "scene": "Hook", "description": "Primer plano del tapón del frasco abriéndose lentamente con derrame de luz dorada, partículas flotando en el aire, revelación dramática"},
+    {"time": "2-5s", "scene": "Oferta", "description": "Frasco completo gira sobre superficie de mármol oscuro, etiqueta de precio '2X800 PESOS' aparece con efecto de destello dorado"},
+    {"time": "5-8s", "scene": "CTA", "description": "Frasco centrado con texto 'COMPRA AHORA', explosión de partículas doradas, revelación de logo"}
   ],
-  "hashtags": ["perfume", "luxury", "oferta", "promo", "exclusive"],
+  "hashtags": ["perfume", "lujo", "oferta", "promo", "exclusivo"],
   "cta": "¡Compra ahora y ahorra!",
   "color_palette": ["#1a1a2e", "#d4af37", "#f5e6ca", "#16213e", "#c9a227"],
-  "style": "luxury",
+  "style": "lujo",
   "text_overlay": "2X800 PESOS",
   "sale_type": "bundle_deal",
-  "emotion": "exclusive",
+  "emotion": "exclusivo",
   "tone": "premium",
-  "psychological_triggers": ["exclusivity", "value", "urgency"]
+  "psychological_triggers": ["exclusividad", "valor", "urgencia"]
 }"""
 
 
@@ -224,9 +229,10 @@ class LLMPromptAmplifier:
             success=True,
             prompt=extract_str(data.get("prompt", "")),
             image_prompt=extract_str(data.get("image_prompt", "")),
+            caption=extract_str(data.get("caption", "")),
             video_script=formatted_script,
             hashtags=hashtags,
-            cta=extract_str(data.get("cta", "Buy now!")),
+            cta=extract_str(data.get("cta", "¡Compra ahora!")),
             color_palette=color_palette,
             style=extract_str(data.get("style", "auto-detect")),
             text_overlay=extract_str(data.get("text_overlay", "")),

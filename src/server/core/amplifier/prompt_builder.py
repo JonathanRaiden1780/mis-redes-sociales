@@ -9,6 +9,7 @@ from .parser import ParsedIdea
 @dataclass
 class AmplifiedPrompt:
     image_prompt: str = ""
+    caption: str = ""
     video_script: list[dict] = field(default_factory=list)
     hashtags: list[str] = field(default_factory=list)
     cta: str = ""

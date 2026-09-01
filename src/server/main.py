@@ -55,6 +55,7 @@ class AmplifyResponse(BaseModel):
     llm_enhanced: bool = False
     amplified_prompt: str
     image_prompt: str
+    caption: str = ""
     video_script: list[dict]
     hashtags: list[str]
     cta: str
@@ -133,6 +134,7 @@ async def amplify_prompt(request: AmplifyRequest) -> AmplifyResponse:
         llm_enhanced=result.llm_enhanced,
         amplified_prompt=ap.image_prompt,
         image_prompt=ap.image_prompt,
+        caption=ap.caption,
         video_script=ap.video_script,
         hashtags=ap.hashtags,
         cta=ap.cta,

@@ -79,10 +79,45 @@ export default function ResultPanel({ result, onGenerateImage, generating, gener
         </div>
       </div>
 
+      {/* Caption para publicación */}
+      {result.caption && (
+        <div style={{ marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <p style={{ fontSize: '12px', fontWeight: 500, color: '#94a3b8' }}>Caption para Publicación</p>
+            <button
+              onClick={() => copyToClipboard(result.caption, 'caption')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '4px 8px',
+                borderRadius: '4px',
+                border: '1px solid #1e293b',
+                background: 'transparent',
+                color: '#64748b',
+                fontSize: '11px',
+                cursor: 'pointer'
+              }}
+            >
+              {copied === 'caption' ? <Check style={{ width: '12px', height: '12px', color: '#34d399' }} /> : <Copy style={{ width: '12px', height: '12px' }} />}
+              {copied === 'caption' ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <div style={{
+            background: 'rgba(16, 185, 129, 0.05)',
+            border: '1px solid rgba(16, 185, 129, 0.2)',
+            borderRadius: '8px',
+            padding: '12px'
+          }}>
+            <p style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: '1.6' }}>{result.caption}</p>
+          </div>
+        </div>
+      )}
+
       {/* Prompt mejorado */}
       <div style={{ marginBottom: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <p style={{ fontSize: '12px', fontWeight: 500, color: '#94a3b8' }}>Prompt Mejorado</p>
+          <p style={{ fontSize: '12px', fontWeight: 500, color: '#94a3b8' }}>Prompt Mejorado (para generación de imagen)</p>
           <button
             onClick={() => copyToClipboard(result.image_prompt, 'prompt')}
             style={{

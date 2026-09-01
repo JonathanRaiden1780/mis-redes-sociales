@@ -4,6 +4,7 @@ export interface AmplifyResponse {
   llm_enhanced: boolean
   amplified_prompt: string
   image_prompt: string
+  caption: string
   video_script: { time: string; scene: string; description: string }[]
   hashtags: string[]
   cta: string
