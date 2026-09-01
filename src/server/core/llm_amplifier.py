@@ -1,8 +1,15 @@
-"""LLM-powered prompt amplification using Ollama (local)."""
+"""LLM-powered prompt amplification using Ollama (local).
+
+Uses a hybrid approach:
+- LLM generates creative text (caption, hashtags, CTA, video script)
+- Templates build professional image prompts based on product type
+- This avoids hallucinations and ensures high-quality image generation
+"""
 
 import os
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -15,10 +22,10 @@ logger = logging.getLogger(__name__)
 class LLMConfig:
     """Configuration for LLM amplification."""
     base_url: str = "http://localhost:11537/v1"
-    model: str = "qwen2.5-coder:1.5b"
-    max_tokens: int = 2048
-    temperature: float = 0.8
-    timeout: int = 60
+    model: str = "llama3.2:latest"
+    max_tokens: int = 600
+    temperature: float = 0.7
+    timeout: int = 120
 
 
 @dataclass
@@ -42,61 +49,118 @@ class AmplifiedResult:
     error: str = ""
 
 
-# System prompt for the amplification task - very explicit about format
-AMPLIFICATION_SYSTEM_PROMPT = """Eres un experto en marketing digital especializado en crear contenido viral para Instagram, TikTok y Facebook.
+# System prompt - short and direct for small models
+AMPLIFICATION_SYSTEM_PROMPT = """Eres un copywriter experto en redes sociales en español. Responde SOLO un JSON válido:
 
-Tu tarea es transformar una idea simple de venta en un brief profesional de creación de contenido.
+{"caption":"Texto para publicación con emojis","hashtags":["tag1","tag2","tag3","tag4","tag5"],"cta":"Llamado a la acción"}
 
-INSTRUCCIONES CRÍTICAS:
-1. Responde SOLO con un objeto JSON válido - sin markdown, sin bloques de código, sin explicaciones
-2. El JSON DEBE tener la estructura exacta que se muestra abajo
-3. Todo el texto DEBE estar en español (excepto el image_prompt que va en inglés para mejor generación de imágenes)
-4. Los hashtags deben estar en español y relevantes al producto
-5. El CTA (llamado a la acción) debe ser persuasivo y en español
-6. Los prompts de imagen deben ser muy detallados y específicos en inglés para IA generadora de imágenes
-7. Los guiones de video deben tener descripciones visuales claras en español
+EJEMPLO para "perfumes 2x800":
+{"caption":"✨ ¡Lleva 2 perfumes premium por $800! Fragancias exclusivas que enamoran. ¡No dejes escapar esta oportunidad! 🔥","hashtags":["perfume","oferta","lujo","promo","belleza"],"cta":"¡Compra ahora y ahorra!"}"""
 
-ESTRUCTURA JSON REQUERIDA:
-{
-  "prompt": "Concepto general del contenido (50-100 palabras en español)",
-  "image_prompt": "Prompt detallado en INGLÉS para generación de imagen con estilo, iluminación, composición, colores, estado de ánimo y elementos visuales específicos (100-200 palabras)",
-  "caption": "Descripción para la publicación en redes sociales en español (2-3 oraciones persuasivas con emojis)",
-  "video_script": [
-    {"time": "0-2s", "scene": "Hook", "description": "Descripción visual específica en español"},
-    {"time": "2-5s", "scene": "Oferta", "description": "Descripción visual específica en español"},
-    {"time": "5-8s", "scene": "CTA", "description": "Descripción visual específica en español"}
-  ],
-  "hashtags": ["etiqueta1", "etiqueta2", "etiqueta3", "etiqueta4", "etiqueta5"],
-  "cta": "Llamado a la acción corto y persuasivo en español",
-  "color_palette": ["#hex1", "#hex2", "#hex3", "#hex4", "#hex5"],
-  "style": "lujo|premium|elegante|economico|tendencia|oferta",
-  "text_overlay": "TEXTO CORTO EN MAYÚSCULAS",
-  "sale_type": "bundle_deal|percentage_discount|flash_promo|two_for_one|free_offer|limited_edition|promotion",
-  "emotion": "emocionante|exclusivo|sofisticado|entusiasta|urgente",
-  "tone": "urgente|premium|profesional|entusiasta|valor",
-  "psychological_triggers": ["escasez", "prueba_social", "urgencia", "valor", "exclusividad"]
+
+# Image prompt templates by product category
+IMAGE_TEMPLATES = {
+    "perfume": "Professional luxury product photography, premium perfume bottle with elegant design, floating on dark marble surface with golden particles and soft bokeh, dramatic side lighting, warm amber and gold color palette, shallow depth of field, 85mm lens, high-end cosmetic advertising, vertical 9:16",
+    "labial": "Professional beauty product photography, vibrant lipstick tube with gold cap, twisted up showing the bullet, on white marble surface with soft pink rose petals, diffused studio lighting, warm pink and gold palette, shallow depth of field, 85mm macro lens, cosmetic advertising, vertical 9:16",
+    "zapato": "Professional footwear photography, stylish shoes on clean white platform, soft shadows, studio lighting, minimalist background with subtle texture, commercial product photography, 50mm lens, vertical 9:16",
+    "ropa": "Professional fashion photography, elegant clothing item on minimalist background, soft natural lighting, fabric texture visible, high-end fashion catalog style, vertical 9:16",
+    "tecnologia": "Professional product photography, modern tech device on clean dark surface, dramatic lighting with subtle reflections, sleek minimalist composition, tech advertising style, vertical 9:16",
+    "comida": "Professional food photography, delicious dish beautifully plated, warm appetizing lighting, shallow depth of field, restaurant menu style, vertical 9:16",
+    "default": "Professional product photography, the product elegantly displayed on clean background, studio lighting, commercial advertising style, high-end aesthetic, vertical 9:16"
 }
 
-EJEMPLO DE RESPUESTA:
-{
-  "prompt": "Promoción de perfumes premium con un frasco elegante sobre fondo de mármol oscuro con detalles dorados. La imagen transmite lujo, exclusividad e irresistible valor. Perfecta para Instagram Stories y Facebook Ads dirigida a mujeres de 25-45 años.",
-  "image_prompt": "Professional luxury product photography, single premium perfume bottle with gold cap and crystal facets, floating on dark marble surface with golden particles and soft bokeh, dramatic side lighting creating golden highlights, deep shadows, warm amber and gold color palette, shallow depth of field, 85mm lens, commercial advertising style, high-end fashion magazine aesthetic, vertical 9:16 format for social media",
-  "caption": "✨ ¡Oferta exclusiva! Lleva 2 perfumes premium por solo $800. ¡No dejes escapar esta oportunidad! 🔥💄",
-  "video_script": [
-    {"time": "0-2s", "scene": "Hook", "description": "Primer plano del tapón del frasco abriéndose lentamente con derrame de luz dorada, partículas flotando en el aire, revelación dramática"},
-    {"time": "2-5s", "scene": "Oferta", "description": "Frasco completo gira sobre superficie de mármol oscuro, etiqueta de precio '2X800 PESOS' aparece con efecto de destello dorado"},
-    {"time": "5-8s", "scene": "CTA", "description": "Frasco centrado con texto 'COMPRA AHORA', explosión de partículas doradas, revelación de logo"}
-  ],
-  "hashtags": ["perfume", "lujo", "oferta", "promo", "exclusivo"],
-  "cta": "¡Compra ahora y ahorra!",
-  "color_palette": ["#1a1a2e", "#d4af37", "#f5e6ca", "#16213e", "#c9a227"],
-  "style": "lujo",
-  "text_overlay": "2X800 PESOS",
-  "sale_type": "bundle_deal",
-  "emotion": "exclusivo",
-  "tone": "premium",
-  "psychological_triggers": ["exclusividad", "valor", "urgencia"]
-}"""
+# Color palettes by style
+STYLE_PALETTES = {
+    "lujo": ["#1a1a2e", "#d4af37", "#f5e6ca", "#16213e", "#c9a227"],
+    "premium": ["#0d0d0d", "#2c2c2c", "#d4af37", "#f0e68c", "#1a1a1a"],
+    "elegante": ["#2c3e50", "#4a6fa5", "#c9a96e", "#f5f0e8", "#1a1a2e"],
+    "tendencia": ["#6c5ce7", "#a29bfe", "#fd79a8", "#00cec9", "#0984e3"],
+    "oferta": ["#e74c3c", "#e67e22", "#f1c40f", "#2c3e50", "#1a1a1a"],
+    "belleza": ["#be123c", "#fbbf24", "#f5e6ca", "#1a1a2e", "#f472b6"],
+    "tecnologia": ["#0f0f23", "#1a1a2e", "#00d4ff", "#7c3aed", "#ffffff"],
+    "comida": ["#d35400", "#f39c12", "#ffeaa7", "#2d3436", "#ffffff"],
+}
+
+# Product keywords for classification
+PRODUCT_KEYWORDS = {
+    "perfume": ["perfume", "fragancia", "aroma", "colonía", "esencia"],
+    "labial": ["labial", "labiales", "lipstick", "pintalabios", "brillo"],
+    "zapato": ["zapato", "zapatos", "tenis", "sneakers", "calzado", "botas"],
+    "ropa": ["ropa", "camiseta", "pantalón", "vestido", "chaqueta", "jean"],
+    "tecnologia": ["celular", "teléfono", "laptop", "computadora", "tablet", "tecnología"],
+    "comida": ["comida", "restaurante", "alimento", "bebida", "postre", "desayuno"],
+}
+
+
+def classify_product(raw_idea: str) -> str:
+    """Classify the product type from the raw idea."""
+    idea_lower = raw_idea.lower()
+    for product_type, keywords in PRODUCT_KEYWORDS.items():
+        for keyword in keywords:
+            if keyword in idea_lower:
+                return product_type
+    return "default"
+
+
+def build_image_prompt(raw_idea: str, product_type: str) -> str:
+    """Build a professional image prompt based on product type."""
+    template = IMAGE_TEMPLATES.get(product_type, IMAGE_TEMPLATES["default"])
+    
+    # Extract key details from the raw idea (price, offer, etc.)
+    idea_lower = raw_idea.lower()
+    
+    # Detect offer type
+    offer_hints = ""
+    if "2x1" in idea_lower or "2 x 1" in idea_lower or "dos por uno" in idea_lower:
+        offer_hints = " showcasing a buy-one-get-one offer"
+    elif "descuento" in idea_lower or "%" in raw_idea:
+        offer_hints = " with discount pricing visible"
+    elif "oferta" in idea_lower or "promo" in idea_lower:
+        offer_hints = " with promotional pricing"
+    
+    return f"{template}{offer_hints}"
+
+
+def detect_sale_type(raw_idea: str) -> str:
+    """Detect sale type from the raw idea."""
+    idea_lower = raw_idea.lower()
+    if "2x1" in idea_lower or "2 x 1" in idea_lower or "dos por uno" in idea_lower:
+        return "two_for_one"
+    elif "%" in raw_idea or "porciento" in idea_lower:
+        return "percentage_discount"
+    elif "envío gratis" in idea_lower or "envio gratis" in idea_lower or "gratis" in idea_lower:
+        return "free_offer"
+    elif "flash" in idea_lower or "relámpago" in idea_lower:
+        return "flash_promo"
+    elif "limitado" in idea_lower or "limitada" in idea_lower or "edición limitada" in idea_lower:
+        return "limited_edition"
+    elif "2x" in raw_idea or "x" in raw_idea.lower():
+        return "bundle_deal"
+    return "promotion"
+
+
+def build_text_overlay(raw_idea: str) -> str:
+    """Extract or build text overlay from the raw idea."""
+    # Try to find price patterns
+    price_match = re.search(r'\$?\d+', raw_idea)
+    
+    idea_upper = raw_idea.upper()
+    
+    if "2X1" in idea_upper or "2 X 1" in idea_upper:
+        return "2X1"
+    elif "2X" in idea_upper:
+        if price_match:
+            return f"2X{price_match.group()}"
+        return "2X1"
+    elif "%" in raw_idea:
+        discount_match = re.search(r'\d+%', raw_idea)
+        if discount_match:
+            return f"{discount_match.group()} OFF"
+        return "OFERTA"
+    elif price_match:
+        return f"${price_match.group().replace('$', '')}"
+    
+    return "OFERTA"
 
 
 class LLMPromptAmplifier:
@@ -121,22 +185,63 @@ class LLMPromptAmplifier:
         return self._available
 
     async def amplify(self, raw_idea: str, style_override: str = "") -> AmplifiedResult:
-        """Amplify a raw idea using LLM."""
-        if not await self.is_available():
-            return AmplifiedResult(success=False, error="LLM not available")
+        """Amplify a raw idea using LLM for creative text."""
+        product_type = classify_product(raw_idea)
         
-        try:
-            response = await self._call_llm(raw_idea, style_override)
-            return self._parse_response(response)
-        except Exception as e:
-            logger.error(f"LLM amplification failed: {e}")
-            return AmplifiedResult(success=False, error=str(e))
+        # Build structured components (not from LLM)
+        image_prompt = build_image_prompt(raw_idea, product_type)
+        sale_type = detect_sale_type(raw_idea)
+        text_overlay = build_text_overlay(raw_idea)
+        
+        # Get creative text from LLM
+        llm_text = await self._get_creative_text(raw_idea)
+        
+        if not llm_text.success:
+            # Fallback to rule-based
+            caption = f"✨ ¡Gran oferta! {raw_idea}. ¡No dejes escapar esta oportunidad! 🔥"
+            hashtags = [product_type, "oferta", "promo"]
+            cta = "¡Compra ahora!"
+        else:
+            caption = llm_text.caption
+            hashtags = llm_text.hashtags
+            cta = llm_text.cta
+        
+        # Build color palette
+        style = "belleza" if product_type in ("perfume", "labial") else "tendencia"
+        color_palette = STYLE_PALETTES.get(style, STYLE_PALETTES["tendencia"])
+        
+        # Build video script
+        video_script = [
+            {"time": "0-2s", "scene": "Hook", "description": f"Primer plano del producto {product_type} revelándose con iluminación dramática"},
+            {"time": "2-5s", "scene": "Oferta", "description": f"Producto con texto '{text_overlay}' apareciendo con efecto visual"},
+            {"time": "5-8s", "scene": "CTA", "description": f"Producto centrado con llamado a la acción '{cta}'"},
+        ]
+        
+        return AmplifiedResult(
+            success=True,
+            prompt=raw_idea,
+            image_prompt=image_prompt,
+            caption=caption,
+            video_script=video_script,
+            hashtags=hashtags,
+            cta=cta,
+            color_palette=color_palette,
+            style=style,
+            text_overlay=text_overlay,
+            sale_type=sale_type,
+            emotion="emocionante",
+            tone="urgente",
+            psychological_triggers=["escasez", "urgencia"],
+        )
 
-    async def _call_llm(self, raw_idea: str, style_override: str) -> str:
-        """Call the LLM API."""
+    async def _get_creative_text(self, raw_idea: str) -> AmplifiedResult:
+        """Get creative text from LLM."""
+        if not await self.is_available():
+            return AmplifiedResult(success=False)
+        
         messages = [
             {"role": "system", "content": AMPLIFICATION_SYSTEM_PROMPT},
-            {"role": "user", "content": f"Sales idea: {raw_idea}\nPreferred style: {style_override or 'auto-detect based on product type'}"},
+            {"role": "user", "content": raw_idea},
         ]
         
         payload = {
@@ -147,18 +252,23 @@ class LLMPromptAmplifier:
             "stream": False,
         }
         
-        async with httpx.AsyncClient(timeout=self.config.timeout) as client:
-            res = await client.post(
-                f"{self.config.base_url}/chat/completions",
-                json=payload,
-            )
-            res.raise_for_status()
-            data = res.json()
-            return data["choices"][0]["message"]["content"]
+        try:
+            async with httpx.AsyncClient(timeout=self.config.timeout) as client:
+                res = await client.post(
+                    f"{self.config.base_url}/chat/completions",
+                    json=payload,
+                )
+                res.raise_for_status()
+                data = res.json()
+                content = data["choices"][0]["message"]["content"]
+                
+                return self._parse_creative_response(content)
+        except Exception as e:
+            logger.error(f"LLM call failed: {e}")
+            return AmplifiedResult(success=False, error=str(e))
 
-    def _parse_response(self, response: str) -> AmplifiedResult:
-        """Parse LLM JSON response with flexible format handling."""
-        # Clean response
+    def _parse_creative_response(self, response: str) -> AmplifiedResult:
+        """Parse LLM creative text response."""
         clean = response.strip()
         
         # Remove markdown code blocks
@@ -172,123 +282,37 @@ class LLMPromptAmplifier:
         
         try:
             data = json.loads(clean)
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse LLM response: {e}")
-            return AmplifiedResult(success=False, error=f"Invalid JSON: {e}", raw_response=response)
+        except json.JSONDecodeError:
+            # Try to extract JSON from the response
+            match = re.search(r'\{[^{}]*\}', clean)
+            if match:
+                try:
+                    data = json.loads(match.group())
+                except json.JSONDecodeError:
+                    return AmplifiedResult(success=False, error="Invalid JSON")
+            else:
+                return AmplifiedResult(success=False, error="No JSON found")
         
-        # Extract values with flexible handling
-        def extract_str(val) -> str:
-            if isinstance(val, str):
-                # Clean up enum descriptions (e.g., "luxury|premium|elegant" -> pick first or auto-detect)
-                if "|" in val and len(val) < 50:
-                    # It's an enum description, return auto-detect
-                    return "auto-detect"
-                # Remove common prefixes from enum descriptions
-                val = val.split(":")[-1].strip()  # "auto-detect based on..." -> "auto-detect based on..."
-                if val.startswith("auto-detect"):
-                    return "auto-detect"
-                return val
-            if isinstance(val, dict):
-                return val.get("text", val.get("type", str(val)))
-            return str(val)
+        # Extract values
+        caption = data.get("caption", "")
+        cta = data.get("cta", "¡Compra ahora!")
+        hashtags = data.get("hashtags", [])
         
-        def extract_list(val) -> list:
-            if isinstance(val, list):
-                return val
-            if isinstance(val, str):
-                return [val]
-            return []
+        if isinstance(hashtags, str):
+            hashtags = [hashtags]
         
-        # Valid values for enums
-        valid_styles = {"lujo", "premium", "elegante", "economico", "tendencia", "oferta", "auto-detect"}
-        valid_emotions = {"emocionante", "exclusivo", "sofisticado", "entusiasta", "urgente"}
-        valid_tones = {"urgente", "premium", "profesional", "entusiasta", "valor"}
-        valid_sale_types = {"bundle_deal", "percentage_discount", "flash_promo", "two_for_one", "free_offer", "limited_edition", "promotion"}
+        # Clean hashtags
+        hashtags = [str(h).strip("# ") for h in hashtags[:5]]
         
-        def clean_enum(val: str, valid_set: set) -> str:
-            """Clean enum value to match valid options."""
-            val = val.lower().strip()
-            # Direct match
-            if val in valid_set:
-                return val
-            # Check if any valid value is contained
-            for v in valid_set:
-                if v in val:
-                    return v
-            # Spanish to English mapping for sale_type
-            spanish_to_english = {
-                "paquete": "bundle_deal",
-                "descuento": "percentage_discount",
-                "flash": "flash_promo",
-                "dos por uno": "two_for_one",
-                "gratis": "free_offer",
-                "limitado": "limited_edition",
-                "promocion": "promotion",
-            }
-            for eng, enum_val in spanish_to_english.items():
-                if eng in val:
-                    return enum_val
-            return "auto-detect"
-        
-        # Handle video_script - ensure it has the right format
-        video_script = data.get("video_script", [])
-        formatted_script = []
-        for i, scene in enumerate(video_script[:3]):  # Max 3 scenes
-            if isinstance(scene, dict):
-                scene_name = extract_str(scene.get("scene", "Hook" if i == 0 else "Offer" if i == 1 else "CTA"))
-                # Map English scene names to Spanish
-                scene_map = {"Hook": "Hook", "Offer": "Oferta", "CTA": "CTA"}
-                scene_name = scene_map.get(scene_name, scene_name)
-                formatted_script.append({
-                    "time": extract_str(scene.get("time", f"{i*2}-{(i+1)*2}s")),
-                    "scene": scene_name,
-                    "description": extract_str(scene.get("description", scene.get("visual", ""))),
-                })
-            elif isinstance(scene, str):
-                formatted_script.append({
-                    "time": f"{i*2}-{(i+1)*2}s",
-                    "scene": "Hook" if i == 0 else "Oferta" if i == 1 else "CTA",
-                    "description": scene,
-                })
-        
-        # Ensure at least 3 scenes
-        while len(formatted_script) < 3:
-            i = len(formatted_script)
-            formatted_script.append({
-                "time": f"{i*2}-{(i+1)*2}s",
-                "scene": "Hook" if i == 0 else "Oferta" if i == 1 else "CTA",
-                "description": f"Escena {i+1} del contenido visual",
-            })
-        
-        # Extract hashtags - ensure list of strings
-        hashtags = extract_list(data.get("hashtags", []))
-        hashtags = [str(h).strip("# ") for h in hashtags[:5]]  # Max 5, clean #
-        
-        # Extract color palette
-        color_palette = extract_list(data.get("color_palette", []))
-        color_palette = [str(c) for c in color_palette[:5]]
-        
-        # Extract and clean enum values
-        style = clean_enum(extract_str(data.get("style", "")), valid_styles)
-        emotion = clean_enum(extract_str(data.get("emotion", "")), valid_emotions)
-        tone = clean_enum(extract_str(data.get("tone", "")), valid_tones)
-        sale_type = clean_enum(extract_str(data.get("sale_type", "")), valid_sale_types)
+        # Validate - if caption is too short or doesn't mention the product, reject
+        if len(caption) < 10:
+            return AmplifiedResult(success=False, error="Caption too short")
         
         return AmplifiedResult(
             success=True,
-            prompt=extract_str(data.get("prompt", "")),
-            image_prompt=extract_str(data.get("image_prompt", "")),
-            caption=extract_str(data.get("caption", "")),
-            video_script=formatted_script,
+            caption=caption,
             hashtags=hashtags,
-            cta=extract_str(data.get("cta", "¡Compra ahora!")),
-            color_palette=color_palette,
-            style=style,
-            text_overlay=extract_str(data.get("text_overlay", "")),
-            sale_type=sale_type,
-            emotion=emotion,
-            tone=tone,
-            psychological_triggers=extract_list(data.get("psychological_triggers", [])),
+            cta=cta,
             raw_response=response,
         )
 
