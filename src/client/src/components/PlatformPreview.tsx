@@ -392,7 +392,29 @@ export default function PlatformPreview({
                   }}
                 >
                   <Image style={{ width: '14px', height: '14px' }} />
-                  Regenerar
+                  Regenerar Imagen
+                </button>
+                <button
+                  onClick={() => generateContent('video')}
+                  disabled={generating}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    borderRadius: '8px',
+                    border: '1px solid #2d2d44',
+                    background: 'transparent',
+                    color: '#94a3b8',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Video style={{ width: '14px', height: '14px' }} />
+                  Regenerar Video
                 </button>
                 <button
                   style={{

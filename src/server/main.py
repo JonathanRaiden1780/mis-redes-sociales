@@ -52,6 +52,7 @@ class AmplifyRequest(BaseModel):
     style_override: str | None = None
     save_campaign: bool = False
     campaign_name: str | None = None
+    reference_image: str | None = None
 
 
 class AmplifyResponse(BaseModel):
@@ -86,7 +87,7 @@ async def amplify_prompt(request: AmplifyRequest) -> AmplifyResponse:
     logger.info(f"Amplifying idea: {request.idea[:50]}")
     
     try:
-        result: AmplificationResult = await amplify(request.idea, request.style_override)
+        result: AmplificationResult = await amplify(request.idea, request.style_override, request.reference_image)
         logger.info(f"Amplify result: llm_enhanced={result.llm_enhanced}")
     except Exception as e:
         logger.error(f"Amplify error: {e}", exc_info=True)

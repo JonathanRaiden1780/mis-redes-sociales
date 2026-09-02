@@ -25,6 +25,7 @@ class AmplificationResult:
 async def amplify(
     raw_idea: str,
     style_override: str | None = None,
+    reference_image: str | None = None,
 ) -> AmplificationResult:
     """Full amplification pipeline: parse → analyze → build → adapt.
     
@@ -41,7 +42,7 @@ async def amplify(
         
         if llm_available:
             # Use LLM for amplification
-            llm_result = await amplifier.amplify(raw_idea, style_override or "")
+            llm_result = await amplifier.amplify(raw_idea, style_override or "", reference_image)
             
             if llm_result.success:
                 return _build_from_llm(llm_result, raw_idea)
