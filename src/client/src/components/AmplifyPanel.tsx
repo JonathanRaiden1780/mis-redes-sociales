@@ -7,6 +7,7 @@ interface AmplifyPanelProps {
   onLoading: (loading: boolean) => void
   loading: boolean
   onSaved?: () => void
+  onImageUploaded?: (url: string) => void
 }
 
 const examples = [
@@ -16,7 +17,7 @@ const examples = [
   'nueva colección de lujo, exclusivo',
 ]
 
-export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: AmplifyPanelProps) {
+export default function AmplifyPanel({ onResult, onLoading, loading, onSaved, onImageUploaded }: AmplifyPanelProps) {
   const [idea, setIdea] = useState('')
   const [style, setStyle] = useState('')
   const [saved, setSaved] = useState(false)
@@ -139,6 +140,7 @@ export default function AmplifyPanel({ onResult, onLoading, loading, onSaved }: 
         <ImageUploader
           onImageUploaded={(url) => {
             setUploadedImage(url || null)
+            onImageUploaded?.(url)
           }}
           uploadedImage={uploadedImage}
         />

@@ -120,6 +120,7 @@ function Dashboard() {
   const [currentCampaignId, setCurrentCampaignId] = useState<number | null>(null)
   const [generating, setGenerating] = useState(false)
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
+  const [uploadedImage, setUploadedImage] = useState<string | null>(null)
 
   async function loadCampaigns() {
     try {
@@ -188,6 +189,7 @@ function Dashboard() {
             onLoading={setLoading}
             loading={loading}
             onSaved={loadCampaigns}
+            onImageUploaded={(url) => setUploadedImage(url || null)}
           />
           <div style={{
             background: 'rgba(15, 23, 42, 0.5)',
@@ -252,7 +254,7 @@ function Dashboard() {
                 generating={generating}
                 generatedImageUrl={generatedImageUrl}
               />
-              <PlatformGrid result={result} campaignId={currentCampaignId || 0} generatedImageUrl={generatedImageUrl} />
+              <PlatformGrid result={result} campaignId={currentCampaignId || 0} generatedImageUrl={generatedImageUrl} referenceImage={uploadedImage} />
               <ManualDiffusion result={result} />
               <WhatsAppPanel campaignId={currentCampaignId || 0} />
             </div>

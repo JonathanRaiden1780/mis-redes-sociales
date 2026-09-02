@@ -5,6 +5,7 @@ interface PlatformGridProps {
   result: AmplifyResponse
   campaignId: number
   generatedImageUrl?: string | null
+  referenceImage?: string | null
 }
 
 const platforms = [
@@ -14,7 +15,7 @@ const platforms = [
   { name: 'whatsapp', label: 'WhatsApp', icon: '💬', color: '#25D366' },
 ]
 
-export default function PlatformGrid({ result, campaignId, generatedImageUrl }: PlatformGridProps) {
+export default function PlatformGrid({ result, campaignId, generatedImageUrl, referenceImage }: PlatformGridProps) {
   return (
     <div style={{
       background: 'rgba(15, 23, 42, 0.5)',
@@ -42,6 +43,7 @@ export default function PlatformGrid({ result, campaignId, generatedImageUrl }: 
               caption={result.caption}
               textOverlay={result.text_overlay}
               imageUrl={generatedImageUrl}
+              referenceImage={referenceImage}
             />
           )
         })}

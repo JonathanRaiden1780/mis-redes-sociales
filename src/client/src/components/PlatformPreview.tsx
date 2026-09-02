@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, Check, Image, Video, Loader2, Send, Eye } from 'lucide-react'
+import { Copy, Check, Image, Video, Loader2, Send, Eye, Sparkles } from 'lucide-react'
 import type { Platform } from '../types'
 
 interface PlatformPreviewProps {
@@ -12,6 +12,7 @@ interface PlatformPreviewProps {
   caption?: string
   textOverlay?: string
   imageUrl?: string | null
+  referenceImage?: string | null
 }
 
 export default function PlatformPreview({ 
@@ -23,7 +24,8 @@ export default function PlatformPreview({
   campaignId,
   caption,
   textOverlay,
-  imageUrl
+  imageUrl,
+  referenceImage
 }: PlatformPreviewProps) {
   const [copied, setCopied] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -48,7 +50,8 @@ export default function PlatformPreview({
         body: JSON.stringify({ 
           campaign_id: campaignId, 
           platform: platform.name.toLowerCase(),
-          prompt: prompt
+          prompt: prompt,
+          reference_image: referenceImage || localImageUrl
         }),
       })
       const data = await res.json()
@@ -321,12 +324,15 @@ export default function PlatformPreview({
                     <video
                       src={`http://localhost:8000${localVideoUrl}`}
                       controls
+                      autoPlay
+                      loop
+                      muted
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                     />
                   ) : !localImageUrl ? (
                     <div style={{ textAlign: 'center', color: '#475569' }}>
-                      <Image style={{ width: '32px', height: '32px', marginBottom: '8px' }} />
-                      <p style={{ fontSize: '12px' }}>Generar imagen o video</p>
+                      <Sparkles style={{ width: '32px', height: '32px', marginBottom: '8px' }} />
+                      <p style={{ fontSize: '12px' }}>Genera contenido con los botones</p>
                     </div>
                   ) : null}
                   {textOverlay && localImageUrl && !localVideoUrl && (

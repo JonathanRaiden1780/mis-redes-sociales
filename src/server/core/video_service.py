@@ -1,4 +1,4 @@
-"""Advanced video generation with animations."""
+"""Advanced video generation with reference image support."""
 
 import os
 import logging
@@ -19,7 +19,7 @@ class VideoGenerationResult:
 
 
 class VideoGenerationService:
-    """Service for generating animated videos."""
+    """Service for generating animated videos with reference images."""
 
     def __init__(self):
         self.output_dir = "/home/jonathanh/proyectos/mis-redes-sociales/data/videos"
@@ -33,10 +33,11 @@ class VideoGenerationService:
         width: int = 768,
         height: int = 1152,
         animation: str = "zoom_in",
+        reference_image: str | None = None,
     ) -> VideoGenerationResult:
-        """Generate an animated video from an image."""
+        """Generate an animated video from an image with optional reference."""
         try:
-            from PIL import Image, ImageDraw, ImageFont, ImageFilter
+            from PIL import Image, ImageDraw, ImageFont
             import imageio
             import numpy as np
             
@@ -44,6 +45,33 @@ class VideoGenerationService:
             content_hash = hashlib.md5(f"{image_path}{text_overlay}{time.time()}".encode()).hexdigest()[:12]
             output_filename = f"{content_hash}.mp4"
             output_path = f"{self.output_dir}/{output_filename}"
+            
+            # If reference image provided, use it as base
+            if reference_image:
+                ref_path = f"/home/jonathanh/proyectos/mis-redes-sociales/data/uploads/{reference_image.split('/')[-1]}"
+                if os.path.exists(ref_path):
+                    img = Image.open(ref_path)
+                    img = img.convert("RGB")
+                    img = img.resize((width, height), Image.Resampling.LANCZOS)
+                    
+                    # Create frames with the reference image + animations
+                    fps = 24
+                    num_frames = duration * fps
+                    frames = []
+                    
+                    for i in range(num_frames):
+                        progress = i / num_frames
+                        frame = self._apply_zoom_in(img, progress, width, height)
+                        if text_overlay:
+                            frame = self._add_animated_text(frame, text_overlay, progress, width, height)
+                        frames.append(np.array(frame))
+                    
+                    writer = imageio.get_writer(output_path, fps=fps, quality=8)
+                    for frame in frames:
+                        writer.append_data(frame)
+                    writer.close()
+                    
+                    return VideoGenerationResult(success=True, video_url=f"/videos/{output_filename}")
             
             # Check if input image exists
             full_image_path = image_path

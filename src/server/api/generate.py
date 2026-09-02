@@ -73,12 +73,13 @@ async def generate_image(request: GenerateRequest) -> GenerateResponse:
                 image_url=agnes_result.result_url,
             )
         
-        # Fallback: use Pollinations.ai
+        # Fallback: use Pollinations.ai with reference
         image_service = get_image_service()
         image_result = await image_service.generate(
             prompt=prompt,
             width=768 if request.platform in ("instagram", "tiktok") else 1024,
             height=1152 if request.platform in ("instagram", "tiktok") else 768,
+            reference_image=reference_image,
         )
         
         if image_result.success:
@@ -147,13 +148,15 @@ async def generate_video(request: GenerateRequest) -> GenerateResponse:
         image_filename = image_result.image_url.split("/")[-1]
         image_path = f"/home/jonathanh/proyectos/mis-redes-sociales/data/images/{image_filename}"
         
-        # Generate video from image
+        # Generate video from image with reference
         video_result = await video_service.generate(
             image_path=image_path,
             text_overlay=request.prompt[:30] if request.prompt else "",
             duration=6,
             width=768 if request.platform in ("instagram", "tiktok") else 1024,
             height=1152 if request.platform in ("instagram", "tiktok") else 768,
+            animation="zoom_in",
+            reference_image=request.reference_image,
         )
         
         if video_result.success:
