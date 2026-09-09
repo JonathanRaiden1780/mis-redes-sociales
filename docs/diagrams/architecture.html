@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>infrastructure — Architecture Diagram</title>
+<style>
+:root {
+  --bg: #0a0a0f; --surface: #1a1a2e; --border: #2a2a3e;
+  --text: #e2e8f0; --text-dim: #94a3b8;
+  --accent: #6366f1; --accent2: #8b5cf6; --success: #10b981;
+  --edge: #475569; --entry: #f59e0b; --external: #ef4444;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+.container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+header { text-align: center; padding: 2rem 0; border-bottom: 1px solid var(--border); margin-bottom: 2rem; }
+h1 { font-size: 1.75rem; font-weight: 600; margin-bottom: 0.5rem; }
+meta { color: var(--text-dim); font-size: 0.875rem; }
+.diagram { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin: 2rem 0; }
+.node { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; transition: all 0.2s; cursor: pointer; position: relative; }
+.node:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 20px rgba(99,102,241,0.15); }
+.node.system { border-color: var(--accent); background: linear-gradient(135deg, var(--surface), rgba(99,102,241,0.05)); }
+.node.entry { border-left: 3px solid var(--entry); }
+.node.external { border-left: 3px solid var(--external); opacity: 0.85; }
+.node.component { border-left: 3px solid var(--success); }
+.node-id { font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+.node-label { font-weight: 600; font-size: 1rem; margin-bottom: 0.5rem; }
+.node-desc { font-size: 0.8rem; color: var(--text-dim); line-height: 1.4; }
+.edges { margin-top: 2rem; padding: 1.5rem; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); }
+.edges h2 { font-size: 1rem; margin-bottom: 1rem; color: var(--text-dim); }
+.edge { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; font-size: 0.875rem; }
+.edge-from { color: var(--accent); font-weight: 500; }
+edge-arrow { color: var(--text-dim); }
+.edge-to { color: var(--success); font-weight: 500; }
+.edge-label { color: var(--text-dim); font-size: 0.75rem; background: var(--bg); padding: 0.125rem 0.5rem; border-radius: 4px; }
+.stats { display: flex; gap: 2rem; justify-content: center; padding: 1rem; color: var(--text-dim); font-size: 0.875rem; }
+.stat strong { color: var(--text); }
+badge { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 99px; font-size: 0.7rem; font-weight: 500; }
+badge-architecture { background: rgba(99,102,241,0.15); color: var(--accent); }
+badge-entry { background: rgba(245,158,11,0.15); color: var(--entry); }
+badge-external { background: rgba(239,68,68,0.15); color: var(--external); }
+badge-component { background: rgba(16,185,129,0.15); color: var(--success); }
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>infrastructure — Architecture Diagram</h1>
+<div class="meta">Generado: 2026-09-09T18:35:06.764208+00:00 · Tipo: architecture</div>
+</header>
+<div class="stats">
+<span class="stat"><strong>7</strong> nodos</span>
+<span class="stat"><strong>6</strong> conexiones</span>
+<span class="stat"><strong>1</strong> sistema</span>
+</div>
+<div class="diagram" id="diagram"></div>
+<div class="edges">
+<h2>Conexiones</h2>
+<div id="edges"></div>
+</div>
+</div>
+<script>
+const nodes = [{"id": "system", "label": "infrastructure", "type": "system", "description": "docker/docker-compose", "details": {"language": "docker", "framework": "docker-compose", "package_manager": "unknown"}}, {"id": "dir_1", "label": "agnes-source", "type": "component", "description": "src/agnes-source/"}, {"id": "dir_2", "label": "agnes-video-generator", "type": "component", "description": "src/agnes-video-generator/"}, {"id": "dir_3", "label": "data", "type": "component", "description": "src/data/"}, {"id": "dir_4", "label": "docs", "type": "component", "description": "src/docs/"}, {"id": "dir_5", "label": "src", "type": "component", "description": "src/src/"}, {"id": "dir_6", "label": "tests", "type": "component", "description": "src/tests/"}];
+const edges = [{"from": "system", "to": "dir_1", "label": "contains"}, {"from": "system", "to": "dir_2", "label": "contains"}, {"from": "system", "to": "dir_3", "label": "contains"}, {"from": "system", "to": "dir_4", "label": "contains"}, {"from": "system", "to": "dir_5", "label": "contains"}, {"from": "system", "to": "dir_6", "label": "contains"}];
+
+const diagram = document.getElementById('diagram');
+const typeMap = {
+  'system': 'architecture', 'entry': 'entry', 'external': 'external', 'component': 'component'
+};
+
+nodes.forEach(n => {
+  const el = document.createElement('div');
+  el.className = 'node ' + (n.type || 'component');
+  el.innerHTML = `
+    <div class="node-id">${n.type} <span class="badge badge-${typeMap[n.type] || 'component'}">${n.type}</span></div>
+    <div class="node-label">${n.label}</div>
+    <div class="node-desc">${n.description || ''}</div>
+  `;
+  el.onclick = () => {
+    alert(JSON.stringify(n, null, 2));
+  };
+  diagram.appendChild(el);
+});
+
+const edgesEl = document.getElementById('edges');
+edges.forEach(e => {
+  const el = document.createElement('div');
+  el.className = 'edge';
+  el.innerHTML = `<span class="edge-from">${e.from}</span> <span class="edge-arrow">→</span> <span class="edge-to">${e.to}</span> ${e.label ? `<span class="edge-label">${e.label}</span>` : ''}`;
+  edgesEl.appendChild(el);
+});
+</script>
+</body>
+</html>

@@ -6,6 +6,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import os
 
+# Load environment variables from .env file (absolute path)
+from dotenv import load_dotenv
+from pathlib import Path
+env_path = Path(__file__).parent.parent / ".env"
+load_dotenv(dotenv_path=env_path)
+
 from src.server.core.amplifier import AmplificationResult, amplify
 from src.server.database import init_db
 from src.server.api.campaigns import router as campaigns_router
@@ -37,6 +43,9 @@ app.mount("/images", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-
 app.mount("/videos", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/videos"), name="videos")
 app.mount("/uploads", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/uploads"), name="uploads")
 app.mount("/enhanced", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/enhanced"), name="enhanced")
+app.mount("/ai_videos", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/ai_videos"), name="ai_videos")
+app.mount("/bgm", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/bgm"), name="bgm")
+app.mount("/audio", StaticFiles(directory="/home/jonathanh/proyectos/mis-redes-sociales/data/audio"), name="audio")
 
 # Routers
 app.include_router(campaigns_router)
@@ -45,6 +54,8 @@ app.include_router(diffuse_router)
 app.include_router(whatsapp_router)
 app.include_router(publish_router)
 app.include_router(upload_router)
+from src.server.api.videos import router as videos_router
+app.include_router(videos_router)
 
 
 class AmplifyRequest(BaseModel):

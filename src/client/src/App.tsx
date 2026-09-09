@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Sparkles, Zap, LayoutDashboard, History, Settings, Trash2 } from 'lucide-react'
+import { Sparkles, Zap, LayoutDashboard, History, Settings, Trash2, Film } from 'lucide-react'
 import AmplifyPanel from './components/AmplifyPanel'
 import ResultPanel from './components/ResultPanel'
 import PlatformGrid from './components/PlatformGrid'
@@ -7,9 +7,12 @@ import ManualDiffusion from './components/ManualDiffusion'
 import WhatsAppPanel from './components/WhatsAppPanel'
 import HistoryScreen from './components/HistoryScreen'
 import SettingsScreen from './components/SettingsScreen'
+import VideoPanel from './components/VideoPanel'
+import PublishPanel from './components/PublishPanel'
+import VideoHistoryScreen from './components/VideoHistoryScreen'
 import type { AmplifyResponse } from './types'
 
-type Screen = 'dashboard' | 'history' | 'settings'
+type Screen = 'dashboard' | 'history' | 'settings' | 'video-history'
 
 interface Campaign {
   id: number
@@ -27,6 +30,7 @@ function Header({ currentScreen, onNavigate }: { currentScreen: Screen; onNaviga
   const navItems = [
     { id: 'dashboard' as Screen, label: 'Dashboard', icon: LayoutDashboard },
     { id: 'history' as Screen, label: 'Historial', icon: History },
+    { id: 'video-history' as Screen, label: 'Videos', icon: Film },
     { id: 'settings' as Screen, label: 'Configuración', icon: Settings },
   ]
 
@@ -121,6 +125,8 @@ function Dashboard() {
   const [generating, setGenerating] = useState(false)
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
   const [uploadedImage, setUploadedImage] = useState<string | null>(null)
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null)
+  const [selectedPlatform, setSelectedPlatform] = useState<string>('instagram')
 
   async function loadCampaigns() {
     try {
@@ -254,8 +260,16 @@ function Dashboard() {
                 generating={generating}
                 generatedImageUrl={generatedImageUrl}
               />
+              {result?.caption && (
+                <VideoPanel
+                  script={result.caption}
+                  textOverlay={result.text_overlay}
+                  onVideoGenerated={(url) => setGeneratedVideoUrl(url)}
+                />
+              )}
               <PlatformGrid result={result} campaignId={currentCampaignId || 0} generatedImageUrl={generatedImageUrl} referenceImage={uploadedImage} />
               <ManualDiffusion result={result} />
+              <PublishPanel campaignId={currentCampaignId || 0} contentUrl={generatedVideoUrl || generatedImageUrl || undefined} contentType={generatedVideoUrl ? 'video' : 'image'} caption={result?.caption || ''} />
               <WhatsAppPanel campaignId={currentCampaignId || 0} />
             </div>
           ) : (
@@ -306,6 +320,7 @@ export default function App() {
       <main style={{ maxWidth: '1152px', margin: '0 auto', padding: '32px 24px' }}>
         {currentScreen === 'dashboard' && <Dashboard />}
         {currentScreen === 'history' && <HistoryScreen />}
+        {currentScreen === 'video-history' && <VideoHistoryScreen />}
         {currentScreen === 'settings' && <SettingsScreen />}
       </main>
     </div>

@@ -1,4 +1,12 @@
-exported_at: '2026-09-01T00:57:36.972339+00:00'
-patterns: {}
+exported_at: '2026-09-09T18:35:05.921642+00:00'
+patterns:
+  added_at: '2026-09-01T00:58:38.641114+00:00'
+  content: '1. Write failing test
+
+    2. Write minimal code to pass
+
+    3. Refactor'
+  description: Test-Driven Development
+  name: tdd
 personality: {}
 rules: {}

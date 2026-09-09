@@ -155,3 +155,8 @@ docker-compose up -d                           # Producción en NAS
 ## Licencia
 
 MIT
+<!-- AIEP_RULES -->
+## Reglas Activas (auto-actualizado por AIEP)
+
+
+Última actualización: 2026-09-09T18:35:09.037188+00:00

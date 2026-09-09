@@ -39,4 +39,6 @@ def init_db() -> None:
         DiffusionHistory,
         GeneratedContent,
     )
+    from src.server.core.video_history import VideoRecord  # noqa: F401
+    from src.server.core.task_repository import VideoTask  # noqa: F401
     Base.metadata.create_all(bind=engine)
