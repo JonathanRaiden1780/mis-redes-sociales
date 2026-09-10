@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:02,333
+Este es un video de prueba sobre la playa.
+
+2
+00:00:02,333 --> 00:00:04,666
+El sol brilla y las olas del mar son hermosas.
+
+3
+00:00:04,666 --> 00:00:07,000
+Disfruta de las vacaciones en la costa.

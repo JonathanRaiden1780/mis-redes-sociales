@@ -1,0 +1,3 @@
+file '/home/jonathanh/proyectos/mis-redes-sociales/data/videos/.temp/clip_0000.mp4'
+file '/home/jonathanh/proyectos/mis-redes-sociales/data/videos/.temp/clip_0001.mp4'
+file '/home/jonathanh/proyectos/mis-redes-sociales/data/videos/.temp/clip_0002.mp4'
