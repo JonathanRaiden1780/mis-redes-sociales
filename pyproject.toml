@@ -37,3 +37,6 @@ warn_unused_configs = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# agnes-source y agnes-video-generator tienen tests con nombres iguales;
+# importlib evita que pytest los importe como el mismo modulo.
+addopts = "--import-mode=importlib"
