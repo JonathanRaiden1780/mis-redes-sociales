@@ -1,0 +1,5 @@
+{
+  "name": "autoupdate-client",
+  "private": true,
+  "type": "module"
+}

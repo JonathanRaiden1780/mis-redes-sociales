@@ -10,6 +10,7 @@ import SettingsScreen from './components/SettingsScreen'
 import VideoPanel from './components/VideoPanel'
 import PublishPanel from './components/PublishPanel'
 import VideoHistoryScreen from './components/VideoHistoryScreen'
+import AutoUpdateBanner from './components/AutoUpdateBanner'
 import type { AmplifyResponse } from './types'
 
 type Screen = 'dashboard' | 'history' | 'settings' | 'video-history'
@@ -126,7 +127,6 @@ function Dashboard() {
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
   const [uploadedImage, setUploadedImage] = useState<string | null>(null)
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null)
-  const [selectedPlatform, setSelectedPlatform] = useState<string>('instagram')
 
   async function loadCampaigns() {
     try {
@@ -316,6 +316,7 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#0f172a', color: '#e2e8f0' }}>
+      <AutoUpdateBanner />
       <Header currentScreen={currentScreen} onNavigate={setCurrentScreen} />
       <main style={{ maxWidth: '1152px', margin: '0 auto', padding: '32px 24px' }}>
         {currentScreen === 'dashboard' && <Dashboard />}

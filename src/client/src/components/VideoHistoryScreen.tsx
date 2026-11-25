@@ -1,7 +1,7 @@
 /** Video history screen component. */
 
 import { useState, useEffect } from 'react'
-import { Film, Trash2, Play, TrendingUp, Clock, CheckCircle, XCircle } from 'lucide-react'
+import { Film, Trash2, TrendingUp, Clock, CheckCircle, XCircle } from 'lucide-react'
 
 interface VideoRecord {
   id: number
