@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-11-25T17:08:39.635774",
+  "task_id": "",
+  "model_type": "chat",
+  "api_method": "chat_json",
+  "prompt": "user",
+  "system_prompt": "sys",
+  "error_type": "JSONParseError",
+  "error_message": "[AgnesChat] Failed to parse JSON after 2 attempts. Response preview: no json here...",
+  "status_code": null,
+  "response_body": "no json here",
+  "retry_count": 2
+}
